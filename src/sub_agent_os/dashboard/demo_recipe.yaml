@@ -1,0 +1,43 @@
+# Bundled demo: one goal fanned out across all three subscriptions.
+version: 1
+name: demo-multi-ai-delegation
+description: Research with Gemini, ideate with ChatGPT, build with Claude, then cross-check.
+inputs:
+  topic:
+    type: string
+    default: a token-bucket rate limiter for a local LLM proxy
+steps:
+  - id: research
+    kind: llm
+    task: research
+    prompt: "Research prior art for {{ inputs.topic }}. Summarise the main designs with sources."
+  - id: ideas
+    kind: llm
+    task: brainstorm
+    prompt: "Brainstorm unusual but practical angles on {{ inputs.topic }}."
+  - id: implement
+    kind: llm
+    task: coding
+    needs: [research, ideas]
+    prompt: |
+      Implement {{ inputs.topic }} in Python.
+      Research notes:
+      {{ steps.research.output }}
+      Ideas worth considering:
+      {{ steps.ideas.output }}
+  - id: review
+    kind: cross_check
+    target: implement
+    needs: [implement]
+    question: "Implement {{ inputs.topic }} in Python."
+  - id: save
+    kind: tool
+    tool: fs_write
+    needs: [implement, review]
+    args:
+      path: demo/rate_limiter.md
+      content: "{{ steps.implement.output }}\n\n## Review\n\n{{ steps.review.output }}"
+      overwrite: true
+outputs:
+  implementation: "{{ steps.implement.output }}"
+  review: "{{ steps.review.output }}"

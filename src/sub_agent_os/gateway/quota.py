@@ -76,6 +76,9 @@ class WindowStatus(BaseModel):
     utilization: float
     window_start: float | None
     resets_at: float | None
+    window_s: float | None = None
+    reset_time: str | None = None
+    reset_timezone: str | None = None
 
 
 class ProviderQuotaStatus(BaseModel):
@@ -382,7 +385,7 @@ class QuotaManager:
                         f"{window.name} exhausted ({evaluation.used + evaluation.reserved}"
                         f"/{window.limit} {window.unit})"
                     )
-            elif state is QuotaState.AVAILABLE and projected >= window.limit * config.spillover_threshold:
+            elif state is QuotaState.AVAILABLE and projected > window.limit * config.spillover_threshold:
                 state, binding = QuotaState.NEAR_LIMIT, window.name
                 reason = (
                     f"{window.name} near limit ({projected}/{window.limit} {window.unit}, "
@@ -431,6 +434,9 @@ class QuotaManager:
                     utilization=round(min(1.0, consumed / window.limit), 4),
                     window_start=evaluation.start,
                     resets_at=evaluation.resets_at,
+                    window_s=window.window_s,
+                    reset_time=window.reset_time if window.kind is QuotaWindowKind.DAILY else None,
+                    reset_timezone=window.reset_timezone if window.kind is QuotaWindowKind.DAILY else None,
                 )
             )
         cooldown = self._cooldowns.get(provider)

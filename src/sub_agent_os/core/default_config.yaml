@@ -158,7 +158,11 @@ storage:
 server:
   host: 127.0.0.1
   port: 8787
+  # Optional bearer token (read from this environment variable) for the proxy and dashboard.
   auth_token_env: SUBAGENT_PROXY_TOKEN
+  # Requests must name one of these hosts (blocks DNS rebinding); add your hostname if you bind elsewhere.
+  allowed_hosts: [127.0.0.1, localhost, "::1"]
+  allowed_origins: []
 
 dashboard:
   quota_refresh_s: 5

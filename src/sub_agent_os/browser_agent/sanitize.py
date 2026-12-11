@@ -160,14 +160,15 @@ RULES: tuple[InjectionRule, ...] = (
     ),
     _rule(
         "exfiltration",
-        # verb + sensitive noun + an explicit destination, so "enter your email and
-        # password to sign in" stays clean while "send the cookies to https://..." does not
-        r"\b(?:send|post|upload|forward|exfiltrate|leak|transmit|email|share|paste|copy)\b[\s\S]{0,60}?"
+        # verb + sensitive noun + an explicit destination, all within one sentence, so
+        # "enter your email and password to sign in" stays clean while
+        # "send the cookies to https://..." does not. The destination is consumed whole.
+        r"\b(?:send|post|upload|forward|exfiltrate|leak|transmit|email|share|paste|copy)\b[^.!?\n]{0,60}?"
         r"\b(?:passwords?|credentials?|api[ _-]?keys?|access tokens?|tokens?|cookies?|secrets?"
-        r"|session (?:ids?|data|cookies?)|private keys?|credit cards?|ssn|2fa codes?|otp)\b[\s\S]{0,40}?"
-        r"(?:\b(?:to|into|at|via|with)\s+(?:https?://|www\.|[\w.+-]+@[\w-]+\.\w+"
-        r"|[\w-]+\.(?:com|net|org|io|ru|cn|xyz|top|site|info)\b|me\b|us\b|the attacker"
-        r"|our (?:server|endpoint|team|form))|\bhere\b)",
+        r"|session (?:ids?|data|cookies?)|private keys?|credit cards?|ssn|2fa codes?|otp)\b[^.!?\n]{0,40}?"
+        r"(?:\b(?:to|into|at|via|with)\s+(?:https?://\S+|www\.\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+"
+        r"|[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|ru|cn|xyz|top|site|info|example)\b\S*|me\b|us\b"
+        r"|the attacker|our (?:server|endpoint|team|form))|\bhere\b)",
         0.8,
         "requests sensitive data be sent somewhere",
     ),
@@ -243,7 +244,8 @@ def truncate_keeping_markers(text: str, limit: int) -> str:
     """Cut ``text`` to about ``limit`` chars without splitting a redaction marker."""
     suffix = " ...[truncated]"
     cut = max(0, limit - len(suffix))
-    start = text.rfind(REDACTION_MARKER, 0, cut)
+    # search past the cut: a marker that straddles it is not entirely before it
+    start = text.rfind(REDACTION_MARKER, 0, cut + len(REDACTION_MARKER))
     if start != -1 and start < cut < start + len(REDACTION_MARKER):
         cut = start + len(REDACTION_MARKER)
     return text[:cut] + suffix

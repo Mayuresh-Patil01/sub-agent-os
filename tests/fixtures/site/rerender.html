@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Re-render lab</title></head>
+<body>
+<main>
+  <h1>Counter</h1>
+  <p>Clicks: <output id="count">0</output></p>
+  <div id="slot"><button id="save" type="button">Save</button></div>
+  <button id="other" type="button">Cancel</button>
+</main>
+<script>
+let clicks = 0;
+function bind(button) { button.addEventListener('click', () => { clicks += 1; document.getElementById('count').textContent = String(clicks); }); }
+bind(document.getElementById('save'));
+// Replace the button with a brand-new DOM node (same id / text), like a SPA re-render.
+window.rerender = (label) => {
+  const fresh = document.createElement('button');
+  fresh.type = 'button'; fresh.id = 'save'; fresh.textContent = label || 'Save';
+  bind(fresh);
+  document.getElementById('slot').replaceChildren(fresh);
+};
+window.removeSave = () => document.getElementById('slot').replaceChildren();
+</script>
+</body></html>

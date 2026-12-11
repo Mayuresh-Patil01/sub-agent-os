@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upload</title>
+<style>.picker input{display:none} .picker{border:1px solid #888;padding:4px;cursor:pointer}</style></head>
+<body><main>
+  <h1>Submit your documents</h1>
+  <label for="resume">Resume</label><input id="resume" type="file">
+  <label class="picker" id="cover-picker"><span>Choose cover letter</span><input id="cover" type="file"></label>
+  <p id="resume-out">No resume</p><p id="cover-out">No cover letter</p>
+</main>
+<script>
+document.getElementById('resume').addEventListener('change', (e) => { document.getElementById('resume-out').textContent = 'Resume: ' + e.target.files[0].name; });
+document.getElementById('cover').addEventListener('change', (e) => { document.getElementById('cover-out').textContent = 'Cover: ' + e.target.files[0].name; });
+</script></body></html>

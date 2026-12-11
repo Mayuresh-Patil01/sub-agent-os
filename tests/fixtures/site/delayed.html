@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Slow page</title></head>
+<body><main><h1>Loading data</h1><div id="slot"></div><p id="result"></p></main>
+<script>
+setTimeout(() => {
+  const b = document.createElement('button'); b.textContent = 'Load report'; b.id = 'load';
+  b.addEventListener('click', () => { document.getElementById('result').textContent = 'Report loaded'; });
+  document.getElementById('slot').append(b);
+}, 600);
+</script></body></html>

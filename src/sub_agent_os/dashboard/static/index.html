@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>sub-agent-os control room</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <circle cx="5" cy="7" r="3"/><circle cx="5" cy="21" r="3"/><circle cx="23" cy="14" r="3"/>
+        <path d="M8 7c8 0 7 7 12 7M8 21c8 0 7-7 12-7" fill="none"/>
+      </svg>
+      <h1>sub-agent-os</h1>
+    </div>
+    <p class="endpoint">Proxy at <code id="proxy-url">http://127.0.0.1:8787/v1</code></p>
+    <p class="totals" id="totals" aria-live="polite"></p>
+    <div class="masthead-actions">
+      <button id="demo-button" class="button" type="button" hidden>Run demo recipe</button>
+      <span id="connection" class="connection" data-state="connecting" role="status">
+        <span class="connection-dot" aria-hidden="true"></span><span class="connection-text">Connecting</span>
+      </span>
+    </div>
+  </header>
+
+  <section id="confirmations" class="confirmations" aria-label="Actions waiting for approval" hidden></section>
+
+  <main id="main">
+    <section class="switchboard" aria-labelledby="lines-title">
+      <h2 id="lines-title" class="visually-hidden">Subscription lines</h2>
+      <div id="providers" class="lines"></div>
+    </section>
+
+    <div class="grid">
+      <section class="panel graph-panel" aria-labelledby="graph-title">
+        <div class="panel-head">
+          <h2 id="graph-title">Delegation graph</h2>
+          <div id="run-tabs" class="run-tabs" role="tablist" aria-label="Recent runs"></div>
+        </div>
+        <div id="graph" class="graph"></div>
+        <details class="table-view">
+          <summary>Table view</summary>
+          <table id="graph-table" class="data-table"></table>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="routes-title">
+        <div class="panel-head"><h2 id="routes-title">Routing log</h2></div>
+        <ol id="routes" class="log" aria-live="polite"></ol>
+      </section>
+
+      <section class="panel rules-panel" aria-labelledby="rules-title">
+        <div class="panel-head"><h2 id="rules-title">Routing rules</h2></div>
+        <p class="panel-note">First available line in each row takes the work; near-limit lines move to the back.</p>
+        <table id="rules" class="data-table rules"></table>
+      </section>
+
+      <section class="panel" aria-labelledby="actions-title">
+        <div class="panel-head"><h2 id="actions-title">Browser and tool actions</h2></div>
+        <ol id="actions" class="log" aria-live="polite"></ol>
+      </section>
+
+      <section class="panel" aria-labelledby="workflows-title">
+        <div class="panel-head"><h2 id="workflows-title">Compiled workflows</h2></div>
+        <div class="table-scroll"><table id="workflows" class="data-table"></table></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sign in - Example Portal</title>
+<style>body{font-family:sans-serif} .sr-only{position:absolute;left:-9999px}</style></head>
+<body>
+<header><nav aria-label="Main"><a href="/index.html">Home</a> <a href="/help.html">Help</a></nav></header>
+<main>
+  <h1>Welcome back</h1>
+  <form id="login" aria-label="Sign in">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="username">
+    <label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label>
+    <label><input id="remember" type="checkbox"> Remember me</label>
+    <label for="plan">Plan</label>
+    <select id="plan" name="plan"><option>Free</option><option>Pro</option><option>Team</option></select>
+    <button type="submit" data-testid="sign-in">Sign in</button>
+  </form>
+  <p>Need help? <a href="/help.html">Contact support</a>.</p>
+</main>
+<script>
+document.getElementById('login').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const email = document.getElementById('email').value;
+  const plan = document.getElementById('plan').value;
+  const ok = document.getElementById('password').value === 'hunter2';
+  location.href = 'dashboard.html?user=' + encodeURIComponent(email) + '&plan=' + encodeURIComponent(plan) + (ok ? '' : '&bad=1');
+});
+</script>
+</body></html>

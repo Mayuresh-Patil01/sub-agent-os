@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fake chat</title></head>
+<body>
+<main>
+  <div id="limit" class="limit-banner" hidden>You've reached your message limit. Try again in 2 hours.</div>
+  <div id="thread"></div>
+  <textarea id="prompt-textarea" aria-label="Message"></textarea>
+  <button data-testid="send-button" type="button">Send</button>
+  <button data-testid="stop-button" type="button" hidden>Stop</button>
+</main>
+<script>
+const params = new URLSearchParams(location.search);
+let sent = 0;
+const limitAfter = params.has('limit_after') ? Number(params.get('limit_after')) : Infinity;
+if (limitAfter === 0) document.getElementById('limit').hidden = false;
+document.querySelector('[data-testid=send-button]').addEventListener('click', () => {
+  const text = document.getElementById('prompt-textarea').value;
+  document.getElementById('prompt-textarea').value = '';
+  sent += 1;
+  if (sent > limitAfter) { document.getElementById('limit').hidden = false; return; }
+  const user = document.createElement('div'); user.dataset.messageAuthorRole = 'user'; user.textContent = text;
+  const bot = document.createElement('div'); bot.dataset.messageAuthorRole = 'assistant';
+  document.getElementById('thread').append(user, bot);
+  const reply = text.includes('tool_call') ? '{"tool_call": {"name": "lookup", "arguments": {"q": "weather"}}}'
+    : 'Echo: ' + text.split('\n').pop().slice(0, 60);
+  const stop = document.querySelector('[data-testid=stop-button]');
+  stop.hidden = false;
+  let i = 0;
+  const timer = setInterval(() => {   // stream the reply in chunks
+    i += 6; bot.textContent = reply.slice(0, i);
+    if (i >= reply.length) { clearInterval(timer); stop.hidden = true; }
+  }, 40);
+});
+</script>
+</body></html>

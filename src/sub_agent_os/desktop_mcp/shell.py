@@ -139,9 +139,10 @@ class SandboxedShell:
         table = self.config.subcommands.get(executable)
         subcommand = next((a for a in argv[1:] if not a.startswith("-")), None)
         if table is not None and subcommand is not None:
-            sub_level = table.get(subcommand, self.config.unknown_subcommand_level)
-            if sub_level > level:
-                level, reason = sub_level, f"{executable} {subcommand} is {sub_level.name}"
+            # A subcommand table defines the level (both ways: `pip list` is read-only even
+            # though bare `pip` is external); unknown subcommands get the conservative default.
+            level = table.get(subcommand, self.config.unknown_subcommand_level)
+            reason = f"{executable} {subcommand} is {level.name}"
         if executable == "find" and "-delete" in argv:
             level, reason = max(level, ActionLevel.LOCAL_WRITE), "find -delete removes files"
         working_dir = self.workspace.resolve(cwd)

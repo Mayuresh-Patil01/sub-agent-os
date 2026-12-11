@@ -346,6 +346,10 @@ class ServerConfig(_Strict):
     host: str = "127.0.0.1"
     port: int = Field(default=8787, ge=0, le=65535)
     auth_token_env: str | None = "SUBAGENT_PROXY_TOKEN"
+    # Host-header allow-list (DNS-rebinding defence); "*" disables the check.
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["127.0.0.1", "localhost", "::1"])
+    # Extra browser origins allowed to call the API (same-origin is always allowed).
+    allowed_origins: list[str] = Field(default_factory=list)
 
 
 class DashboardConfig(_Strict):
