@@ -65,6 +65,11 @@ CONTEXT_ROLES = frozenset(
         "complementary", "figure", "menu", "menubar", "tablist", "toolbar", "tree", "grid",
     }
 )
+# Non-interactive nodes that still get refs so their text can be extracted precisely.
+EXTRACTABLE_ROLES = frozenset(
+    {"heading", "paragraph", "cell", "rowheader", "columnheader", "listitem", "status", "alert", "img"}
+)
+ADDRESSABLE_ROLES = INTERACTIVE_ROLES | EXTRACTABLE_ROLES
 NAME_FROM_CONTENT = frozenset(
     {"heading", "paragraph", "listitem", "cell", "columnheader", "rowheader", "img", "alert", "status"}
 )
@@ -131,12 +136,61 @@ HELPERS_JS = r"""
 
 TAG_FN = "function(ns) { const H = window[ns]; const d = H.describe(this); d.ref = H.tag(this); return d; }"
 
+# Styled uploaders hide the real <input type=file> (display:none) behind a visible label,
+# which removes the input from the accessibility tree. Offer the label as the upload target.
+FILE_PROXY_JS = r"""
+(cfg) => {
+  const H = window[cfg.ns];
+  const out = [];
+  for (const input of document.querySelectorAll('input[type=file]')) {
+    const st = getComputedStyle(input);
+    const box = input.getBoundingClientRect();
+    if (!(st.display === 'none' || st.visibility === 'hidden' || box.width < 1 || box.height < 1)) continue;
+    const label = input.labels && input.labels[0];
+    if (!label) continue;
+    const lb = label.getBoundingClientRect();
+    if (lb.width < 1 || lb.height < 1) continue;
+    const d = H.describe(label);
+    d.ref = H.tag(label);
+    d.name = (label.innerText || label.textContent || '').replace(/\s+/g, ' ').trim() || input.name || 'Upload file';
+    out.push(d);
+  }
+  return out;
+}
+"""
+
+# Text a sighted user cannot see (off-document, clipped, transparent, microscopic). The AX
+# tree exposes it to screen readers, which makes it a favourite prompt-injection hiding place;
+# CDP snapshots drop it so they match what the DOM walker (and the user) sees.
+HIDDEN_TEXT_JS = r"""
+() => {
+  const out = new Set();
+  const squash = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const nodes = document.body ? document.body.querySelectorAll('*') : [];
+  for (const el of nodes) {
+    if (out.size > 500) break;
+    if (el.querySelector('a,button,input,select,textarea,[role],[tabindex]')) continue;
+    const st = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const offDocument = r.right + window.scrollX <= 0 || r.bottom + window.scrollY <= 0;
+    const clipped = st.clip === 'rect(0px, 0px, 0px, 0px)' || st.clipPath === 'inset(50%)';
+    const invisible = parseFloat(st.opacity) === 0 || (parseFloat(st.fontSize) < 2 && squash(el.textContent));
+    if (offDocument || clipped || invisible) {
+      const text = squash(el.textContent);
+      if (text) out.add(text);
+    }
+  }
+  return Array.from(out);
+}
+"""
+
 DOM_WALKER_JS = r"""
 (opts) => {
   const H = window[opts.ns];
   const INTERACTIVE = new Set(opts.interactive);
   const CONTEXT = new Set(opts.context);
   const FROM_CONTENT = new Set(opts.fromContent);
+  const EXTRACTABLE = new Set(opts.extractable);
   let count = 0, truncated = false;
   const squash = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const textOf = (el) => squash(el.innerText || el.textContent || '');
@@ -285,6 +339,7 @@ DOM_WALKER_JS = r"""
         const name = role === 'img' ? (child.getAttribute('alt') || child.getAttribute('aria-label') || '')
                    : fromContent ? textOf(child) : labelText(child);
         const node = { role, name, props: props(child, role), children: [] };
+        if (EXTRACTABLE.has(role)) { node.ref = H.tag(child); node.desc = H.describe(child); }
         count++;
         out.push(node);
         walk(child, node.children, !fromContent);
@@ -356,6 +411,10 @@ class _Node:
     def interactive(self) -> bool:
         return self.role in INTERACTIVE_ROLES
 
+    @property
+    def addressable(self) -> bool:
+        return self.role in ADDRESSABLE_ROLES
+
 
 def _ax_value(node: dict[str, Any], key: str) -> Any:
     entry = node.get(key)
@@ -416,8 +475,19 @@ def _cdp_build(nodes: dict[str, dict[str, Any]], node_id: str, include_text: boo
     if role in ("InlineTextBox", "LineBreak", "ListMarker"):
         return []
     if role in CONTEXT_ROLES:
-        return [_Node(role=role, name=name, props=_ax_props(raw), children=children())]
+        backend = raw.get("backendDOMNodeId") if role in EXTRACTABLE_ROLES else None
+        return [_Node(role=role, name=name, props=_ax_props(raw), children=children(), backend_id=backend)]
     return children()
+
+
+def _drop_hidden_text(nodes: list[_Node], hidden: set[str]) -> list[_Node]:
+    kept: list[_Node] = []
+    for node in nodes:
+        if node.role == "text" and " ".join(node.name.split()) in hidden:
+            continue
+        node.children = _drop_hidden_text(node.children, hidden)
+        kept.append(node)
+    return kept
 
 
 def _postprocess(nodes: list[_Node], parent_name: str = "") -> list[_Node]:
@@ -593,7 +663,10 @@ class SnapshotEngine:
                 (nid for nid, n in nodes.items() if _ax_value(n, "role") == "RootWebArea"), next(iter(nodes))
             )
             roots = _cdp_build(nodes, root_id, self.include_text)
-            interactive = [n for n in _flatten(roots) if n.interactive and n.backend_id is not None]
+            hidden = {" ".join(str(t).split()) for t in await page.evaluate(HIDDEN_TEXT_JS)}
+            if hidden:
+                roots = _drop_hidden_text(roots, hidden)
+            interactive = [n for n in _flatten(roots) if n.addressable and n.backend_id is not None]
 
             async def tag(node: _Node) -> None:
                 try:
@@ -623,7 +696,12 @@ class SnapshotEngine:
                         node.ref = None
                     else:
                         seen.add(node.ref)
-            return self._prune_untagged(roots)
+            roots = self._prune_untagged(roots)
+            proxies = await page.evaluate(FILE_PROXY_JS, {"ns": self.namespace})
+            for proxy in proxies:  # styled uploaders: the visible label stands in for a hidden input
+                roots.append(_Node(role="button", name=str(proxy.get("name") or "Upload file"),
+                                   ref=str(proxy["ref"]), desc=proxy))
+            return roots
         finally:
             try:
                 await client.detach()
@@ -648,6 +726,7 @@ class SnapshotEngine:
                 "interactive": sorted(INTERACTIVE_ROLES),
                 "context": sorted(CONTEXT_ROLES),
                 "fromContent": sorted(NAME_FROM_CONTENT),
+                "extractable": sorted(EXTRACTABLE_ROLES),
                 "maxNodes": self.max_nodes * 2,
                 "includeText": self.include_text,
             },
@@ -675,7 +754,7 @@ class SnapshotEngine:
         elements: dict[str, ElementDescriptor] = {}
         seen: Counter[tuple[str, str]] = Counter()
         for node in flat:
-            if not node.interactive or node.ref is None:
+            if not node.addressable or node.ref is None or node.ref in elements:
                 continue
             desc = node.desc or {}
             key = (node.role, node.name)

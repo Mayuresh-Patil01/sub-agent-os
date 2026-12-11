@@ -257,6 +257,7 @@ class BrowserAgent:
         current, current_element = action, element
         healed_from: str | None = None
         reconnected = False
+        reconnects_before = self.session.reconnects  # reconnects can also happen inside session.page()
         last_error = ""
         max_attempts = 1 + self.config.action_retries
         for attempt in range(1, max_attempts + 1):
@@ -267,6 +268,7 @@ class BrowserAgent:
                 output = await self._perform(page, current)
                 url_after = page.url
                 self.session.remember(url_after)
+                reconnected = reconnected or self.session.reconnects > reconnects_before
                 return self._finish(
                     ActionResult(
                         action=current,
@@ -298,8 +300,10 @@ class BrowserAgent:
                         logger.debug("healing failed: %s", heal_error)
                         healed = None
                     if healed is not None:
+                        # a heal re-resolved the element (possibly re-tagged with the same ref
+                        # string in a fresh document after a reconnect)
+                        healed_from = healed_from or action_ref(current)
                         if healed.ref != action_ref(current):
-                            healed_from = healed_from or action_ref(current)
                             current = current.model_copy(update={"ref": healed.ref})
                         current_element = healed
         return self._finish(
@@ -310,7 +314,7 @@ class BrowserAgent:
                 attempts=max_attempts,
                 healed=healed_from is not None,
                 healed_from=healed_from,
-                reconnected=reconnected,
+                reconnected=reconnected or self.session.reconnects > reconnects_before,
                 url_before=url_before,
                 url_after=self.session.last_url or "",
                 element=current_element,

@@ -1,0 +1,46 @@
+# Research with Gemini Pro and brainstorm with ChatGPT Free in parallel, implement with
+# Claude Pro, get an independent cross-check, then save the result to the workspace.
+#   subagent recipe run recipes/research_then_build.yaml --input topic="retry budgets"
+version: 1
+name: research-then-build
+description: Fan a coding task out across all three subscriptions.
+inputs:
+  topic:
+    type: string
+    default: rate limiting for an LLM proxy
+    description: What to research and build
+steps:
+  - id: research
+    kind: llm
+    task: research
+    prompt: "Research {{ inputs.topic }}. List the main techniques with sources."
+  - id: ideas
+    kind: llm
+    task: brainstorm
+    prompt: "Brainstorm five unusual but practical angles on {{ inputs.topic }}."
+  - id: implement
+    kind: llm
+    task: coding
+    needs: [research, ideas]
+    prompt: |
+      Implement {{ inputs.topic }} as a small, typed Python module.
+      Research notes:
+      {{ steps.research.output }}
+      Ideas:
+      {{ steps.ideas.output }}
+  - id: review
+    kind: cross_check
+    target: implement
+    needs: [implement]
+    question: "Implement {{ inputs.topic }} as a small, typed Python module."
+  - id: save
+    kind: tool
+    tool: fs_write
+    needs: [implement, review]
+    args:
+      path: "builds/{{ inputs.topic | replace(' ', '_') }}.md"
+      content: "{{ steps.implement.output }}\n\n## Review\n\n{{ steps.review.output }}"
+      overwrite: true
+outputs:
+  implementation: "{{ steps.implement.output }}"
+  review: "{{ steps.review.output }}"

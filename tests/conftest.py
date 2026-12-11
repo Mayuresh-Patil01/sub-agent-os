@@ -23,7 +23,11 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SITE = FIXTURES / "site"
 
 
-def make_settings(tmp_path: Path, overrides: dict[str, Any] | None = None) -> Settings:
+def make_settings(
+    tmp_path: Path, overrides: dict[str, Any] | None = None, *, realistic_spacing: bool = False
+) -> Settings:
+    """Mock settings in a temp dir. Real-clock tests drop ChatGPT Free's 8 s request spacing
+    (``realistic_spacing=True`` keeps it, for FakeClock tests where waiting is free)."""
     base: dict[str, Any] = {
         "storage": {"data_dir": str(tmp_path / "data"), "persist_quota": False},
         "guardrails": {"workspace_dir": str(tmp_path / "workspace")},
@@ -31,6 +35,8 @@ def make_settings(tmp_path: Path, overrides: dict[str, Any] | None = None) -> Se
         "routing": {"retry_backoff_s": 0.0},
         "server": {"allowed_hosts": ["127.0.0.1", "localhost", "testserver", "test"]},
     }
+    if not realistic_spacing:
+        base["providers"] = {"chatgpt_free": {"rate_limit": {"min_interval_s": 0.0}}}
     return load_settings(mock=True, overrides=deep_merge(base, overrides or {}), environ={})
 
 

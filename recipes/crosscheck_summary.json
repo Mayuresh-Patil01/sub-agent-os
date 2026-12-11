@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "crosscheck-summary",
+  "description": "Summarise a long document with Gemini, extract structured facts with Claude, and have ChatGPT Free sanity-check them.",
+  "inputs": {
+    "document": {"type": "string", "description": "The text to summarise"}
+  },
+  "steps": [
+    {"id": "summary", "kind": "llm", "task": "long_context", "prompt": "Summarise this document:\n\n{{ inputs.document | untrusted('input document') }}"},
+    {"id": "facts", "kind": "llm", "task": "structured_output", "needs": ["summary"], "output": "json",
+     "json_schema": {"type": "object", "properties": {"facts": {"type": "array", "items": {"type": "string"}}}, "required": ["facts"]},
+     "prompt": "Extract the key facts as JSON from:\n{{ steps.summary.output }}"},
+    {"id": "check", "kind": "cross_check", "target": "facts", "needs": ["facts"], "question": "Extract the key facts from the summary."}
+  ],
+  "outputs": {
+    "summary": "{{ steps.summary.output }}",
+    "facts": "{{ steps.facts.output | tojson }}",
+    "check": "{{ steps.check.output }}"
+  }
+}

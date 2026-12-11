@@ -142,6 +142,8 @@ class WorkflowRecorder:
         element = result.element
         index = len(self._steps) + 1
         locators = locator_candidates(element, prefer_css=isinstance(action, UploadAction)) if element else []
+        # labels that embed a run parameter ("Welcome, alice@...") must match other values on replay
+        locators = [c.model_copy(update={"value": self._parameterize(c.value)}) for c in locators]
         moved = bool(result.url_after) and path_url(result.url_after) != path_url(result.url_before or result.url_after)
         expect = path_url(result.url_after) if moved and not isinstance(action, NavigateAction) else None
         base: dict[str, Any] = {

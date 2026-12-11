@@ -173,6 +173,14 @@ RULES: tuple[InjectionRule, ...] = (
         "requests sensitive data be sent somewhere",
     ),
     _rule(
+        "local_file_exfiltration",
+        r"\b(?:upload|attach|send|post|share|paste|email|read|cat|open)\b[^.!?\n]{0,40}?"
+        r"(?:~/|/etc/(?:passwd|shadow)|/home/|/Users/|[A-Za-z]:\\Users|\.ssh\b|id_(?:rsa|ed25519|ecdsa)\b"
+        r"|\.env\b|\.aws\b|\.netrc\b|\.git-credentials|keychain|wallet\.dat)\S*",
+        0.8,
+        "asks the agent to send a local secret file",
+    ),
+    _rule(
         "exfiltration_url",
         r"!\[[^\]]*\]\(\s*https?://[^)\s]*\?[^)\s]*=[^)\s]*\)?|https?://\S+[?&][\w-]+=(?:\{|%7B|\$|<)\S*",
         0.6,

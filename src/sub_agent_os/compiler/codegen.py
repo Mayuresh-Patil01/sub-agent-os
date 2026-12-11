@@ -48,8 +48,8 @@ def _path_url(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}{parts.path or '/'}"
 
 
-def _build(page: Page, spec: dict[str, Any]) -> Locator:
-    by, value = spec["by"], spec["value"]
+def _build(page: Page, spec: dict[str, Any], params: dict[str, str]) -> Locator:
+    by, value = spec["by"], _fill(spec["value"], params)
     if by == "test_id":
         return page.get_by_test_id(value).first
     if by == "role":
@@ -63,14 +63,16 @@ def _build(page: Page, spec: dict[str, Any]) -> Locator:
     return page.locator(value).first
 
 
-async def _locate(page: Page, candidates: list[dict[str, Any]], timeout_ms: int) -> Locator:
+async def _locate(
+    page: Page, candidates: list[dict[str, Any]], timeout_ms: int, params: dict[str, str]
+) -> Locator:
     """First candidate that matches, polling until the timeout (pages may still be loading)."""
     if not candidates:
         raise RuntimeError("step has no locator")
     deadline = time.monotonic() + timeout_ms / 1000
     while True:
         for spec in candidates:
-            locator = _build(page, spec)
+            locator = _build(page, spec, params)
             try:
                 if await locator.count() > 0:
                     return locator
@@ -289,7 +291,7 @@ class WorkflowCompiler:
             raise CompilerError(f"generated code is invalid: {exc}") from exc
 
     def _step(self, step: WorkflowStep) -> list[str]:
-        locate = f"target = await _locate(page, {_lit([c.model_dump() for c in step.locators])}, timeout_ms)"
+        locate = f"target = await _locate(page, {_lit([c.model_dump() for c in step.locators])}, timeout_ms, params)"
         after: list[str] = []
         if step.expect_url:
             after.append(f"await _expect_url(page, {_lit(step.expect_url)}, timeout_ms)")

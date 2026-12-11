@@ -36,6 +36,7 @@ dev = [
   "mypy>=1.13",
   "ruff>=0.8",
   "types-PyYAML>=6.0",
+  "httpx2>=2.0; python_version >= '3.11'",
 ]
 
 [project.scripts]

@@ -1,0 +1,27 @@
+# Log in to a site, read a value, and let Claude explain it. The browser step is compiled
+# into a deterministic Playwright script after its first successful run; later runs replay
+# it without any LLM calls. Secrets reach the page through {{password}} placeholders only.
+#   SUBAGENT_PORTAL_PASSWORD=... subagent recipe run recipes/browser_report.yaml \
+#     --input portal_url=https://portal.example.com/login --input user=alice@example.com
+version: 1
+name: browser-report
+inputs:
+  portal_url: {type: string}
+  user: {type: string}
+  password: {type: string, default: "change-me"}
+steps:
+  - id: balance
+    kind: browser
+    start_url: "{{ inputs.portal_url }}"
+    goal: "Sign in with email {{ user }} and password {{ password }}, then extract the account balance."
+    params: {user: "{{ inputs.user }}"}
+    secrets: {password: "{{ inputs.password }}"}
+    max_steps: 12
+  - id: explain
+    kind: llm
+    task: general
+    needs: [balance]
+    prompt: "Explain this account balance in one sentence: {{ steps.balance.output | untrusted('portal') }}"
+outputs:
+  balance: "{{ steps.balance.output }}"
+  explanation: "{{ steps.explain.output }}"

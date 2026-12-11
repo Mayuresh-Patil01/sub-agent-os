@@ -51,7 +51,7 @@ class Harness:
 @pytest.fixture
 def make(tmp_path: Path, clock: FakeClock) -> Callable[..., Harness]:
     def build(overrides: dict[str, Any] | None = None) -> Harness:
-        return Harness(make_settings(tmp_path, overrides), clock)
+        return Harness(make_settings(tmp_path, overrides, realistic_spacing=True), clock)
 
     return build
 
