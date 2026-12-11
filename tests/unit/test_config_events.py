@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -23,7 +24,9 @@ def test_default_settings_describe_the_three_subscriptions() -> None:
 
 
 def test_mock_mode_swaps_adapters_without_mutating_overrides() -> None:
-    overrides = {"providers": {"extra_bot": {"display_name": "Extra", "adapter": {"kind": "cli", "command": ["x"]}}}}
+    overrides: dict[str, Any] = {
+        "providers": {"extra_bot": {"display_name": "Extra", "adapter": {"kind": "cli", "command": ["x"]}}}
+    }
     settings = load_settings(mock=True, overrides=overrides, environ={})
     assert {p.adapter.kind for p in settings.providers.values()} == {"mock"}
     assert overrides["providers"]["extra_bot"]["adapter"]["kind"] == "cli"  # caller's dict untouched
@@ -31,7 +34,9 @@ def test_mock_mode_swaps_adapters_without_mutating_overrides() -> None:
 
 def test_user_file_deep_merges_and_env_var_is_honoured(tmp_path: Path) -> None:
     config = tmp_path / "config.yaml"
-    config.write_text("providers:\n  claude_pro:\n    spillover_threshold: 0.5\nrouting:\n  defer_if_reset_within_s: 30\n")
+    config.write_text(
+        "providers:\n  claude_pro:\n    spillover_threshold: 0.5\nrouting:\n  defer_if_reset_within_s: 30\n"
+    )
     settings = load_settings(environ={CONFIG_ENV_VAR: str(config)})
     assert settings.providers["claude_pro"].spillover_threshold == 0.5
     assert settings.providers["claude_pro"].display_name == "Claude Pro"  # merged, not replaced
@@ -43,7 +48,14 @@ def test_user_file_deep_merges_and_env_var_is_honoured(tmp_path: Path) -> None:
     [
         ({"routing": {"default": ["nope"]}}, "unknown providers"),
         ({"providers": {"claude_pro": {"quotas": [{"name": "x", "kind": "rolling", "limit": 1}]}}}, "needs window_s"),
-        ({"providers": {"claude_pro": {"quotas": [{"name": "d", "kind": "daily", "limit": 1, "reset_time": "25:00"}]}}}, "HH:MM"),
+        (
+            {
+                "providers": {
+                    "claude_pro": {"quotas": [{"name": "d", "kind": "daily", "limit": 1, "reset_time": "25:00"}]}
+                }
+            },
+            "HH:MM",
+        ),
         ({"guardrails": {"auto_approve_up_to": "SUPERUSER"}}, "unknown action level"),
         ({"providers": {"gemini_pro": {"aliases": ["claude"]}}}, "alias"),
     ],

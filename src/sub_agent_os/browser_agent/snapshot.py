@@ -29,6 +29,7 @@ prompt-injection sanitizer before it is rendered.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import secrets
 import time
@@ -52,17 +53,58 @@ SnapshotMode = Literal["auto", "cdp", "dom"]
 
 INTERACTIVE_ROLES = frozenset(
     {
-        "button", "link", "textbox", "searchbox", "combobox", "listbox", "option", "checkbox",
-        "radio", "switch", "slider", "spinbutton", "tab", "menuitem", "menuitemcheckbox",
-        "menuitemradio", "treeitem",
+        "button",
+        "link",
+        "textbox",
+        "searchbox",
+        "combobox",
+        "listbox",
+        "option",
+        "checkbox",
+        "radio",
+        "switch",
+        "slider",
+        "spinbutton",
+        "tab",
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "treeitem",
     }
 )
 CONTEXT_ROLES = frozenset(
     {
-        "heading", "img", "navigation", "main", "form", "dialog", "alertdialog", "alert", "status",
-        "banner", "contentinfo", "region", "table", "list", "listitem", "row", "cell",
-        "columnheader", "rowheader", "paragraph", "tabpanel", "search", "article",
-        "complementary", "figure", "menu", "menubar", "tablist", "toolbar", "tree", "grid",
+        "heading",
+        "img",
+        "navigation",
+        "main",
+        "form",
+        "dialog",
+        "alertdialog",
+        "alert",
+        "status",
+        "banner",
+        "contentinfo",
+        "region",
+        "table",
+        "list",
+        "listitem",
+        "row",
+        "cell",
+        "columnheader",
+        "rowheader",
+        "paragraph",
+        "tabpanel",
+        "search",
+        "article",
+        "complementary",
+        "figure",
+        "menu",
+        "menubar",
+        "tablist",
+        "toolbar",
+        "tree",
+        "grid",
     }
 )
 # Non-interactive nodes that still get refs so their text can be extracted precisely.
@@ -330,7 +372,9 @@ DOM_WALKER_JS = r"""
       if (role && INTERACTIVE.has(role)) {
         const node = { role, name: nameOf(child, role), ref: H.tag(child), props: props(child, role),
                        value: valueOf(child), desc: H.describe(child), children: [] };
-        if (tag === 'select') node.options = Array.from(child.options).slice(0, 30).map(o => [squash(o.text), o.selected]);
+        if (tag === 'select') {
+          node.options = Array.from(child.options).slice(0, 30).map(o => [squash(o.text), o.selected]);
+        }
         count++;
         out.push(node);
         walk(child, node.children, false);
@@ -428,9 +472,8 @@ def _ax_props(node: dict[str, Any]) -> dict[str, Any]:
         if name not in RENDERED_PROPS:
             continue
         value = (prop.get("value") or {}).get("value")
-        if name in ("disabled", "required", "selected") and value in (True, "true"):
-            props[name] = True
-        elif name == "invalid" and value not in (None, False, "false"):
+        flag = name in ("disabled", "required", "selected") and value in (True, "true")
+        if flag or (name == "invalid" and value not in (None, False, "false")):
             props[name] = True
         elif name == "expanded" and value is not None:
             props[name] = bool(value)
@@ -699,14 +742,15 @@ class SnapshotEngine:
             roots = self._prune_untagged(roots)
             proxies = await page.evaluate(FILE_PROXY_JS, {"ns": self.namespace})
             for proxy in proxies:  # styled uploaders: the visible label stands in for a hidden input
-                roots.append(_Node(role="button", name=str(proxy.get("name") or "Upload file"),
-                                   ref=str(proxy["ref"]), desc=proxy))
+                roots.append(
+                    _Node(
+                        role="button", name=str(proxy.get("name") or "Upload file"), ref=str(proxy["ref"]), desc=proxy
+                    )
+                )
             return roots
         finally:
-            try:
+            with contextlib.suppress(PlaywrightError):
                 await client.detach()
-            except PlaywrightError:
-                pass
 
     def _prune_untagged(self, nodes: list[_Node]) -> list[_Node]:
         kept: list[_Node] = []

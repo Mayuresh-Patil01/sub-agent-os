@@ -116,6 +116,10 @@ class BrowserSession:
             self._playwright = await manager.start()
         return self._playwright
 
+    def _profile_path(self) -> Path:
+        assert self.config.profile_dir is not None
+        return Path(self.config.profile_dir).expanduser()
+
     async def _connect(self) -> None:
         pw = await self._ensure_playwright()
         config = self.config
@@ -126,9 +130,8 @@ class BrowserSession:
             context = browser.contexts[0] if browser.contexts else await browser.new_context()
             self._browser = browser
         elif self.mode == "persistent":
-            assert config.profile_dir is not None
-            profile = Path(config.profile_dir).expanduser()
-            profile.mkdir(parents=True, exist_ok=True)
+            profile = self._profile_path()
+            await asyncio.to_thread(profile.mkdir, parents=True, exist_ok=True)
             context = await pw.chromium.launch_persistent_context(
                 str(profile),
                 headless=config.headless,

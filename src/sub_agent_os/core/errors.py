@@ -35,9 +35,7 @@ class QuotaExhaustedError(ProviderError):
     if it said so at all.
     """
 
-    def __init__(
-        self, message: str, *, provider: str | None = None, reset_at: float | None = None
-    ) -> None:
+    def __init__(self, message: str, *, provider: str | None = None, reset_at: float | None = None) -> None:
         super().__init__(message, provider=provider)
         self.reset_at = reset_at
 
@@ -47,9 +45,7 @@ class RateLimitedError(ProviderError):
 
     retryable = True
 
-    def __init__(
-        self, message: str, *, provider: str | None = None, retry_after: float | None = None
-    ) -> None:
+    def __init__(self, message: str, *, provider: str | None = None, retry_after: float | None = None) -> None:
         super().__init__(message, provider=provider)
         self.retry_after = retry_after
 
@@ -59,9 +55,7 @@ class ProviderUnavailableError(ProviderError):
 
     retryable = True
 
-    def __init__(
-        self, message: str, *, provider: str | None = None, retryable: bool = True
-    ) -> None:
+    def __init__(self, message: str, *, provider: str | None = None, retryable: bool = True) -> None:
         super().__init__(message, provider=provider)
         self.retryable = retryable
 

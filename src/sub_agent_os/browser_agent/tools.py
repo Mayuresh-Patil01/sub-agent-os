@@ -95,8 +95,17 @@ def register_browser_tools(registry: ToolRegistry, get_agent: AgentGetter, peek_
             action = _model.model_validate({**raw, "type": _type})
             assert isinstance(
                 action,
-                (NavigateAction, ClickAction, TypeAction, SelectAction, PressAction, ScrollAction,
-                 ExtractAction, UploadAction, WaitAction),
+                (
+                    NavigateAction,
+                    ClickAction,
+                    TypeAction,
+                    SelectAction,
+                    PressAction,
+                    ScrollAction,
+                    ExtractAction,
+                    UploadAction,
+                    WaitAction,
+                ),
             )
             return action
 

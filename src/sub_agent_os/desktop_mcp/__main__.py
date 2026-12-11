@@ -14,9 +14,7 @@ from sub_agent_os.desktop_mcp.guardrails import GuardrailEngine, GuardrailPolicy
 from sub_agent_os.desktop_mcp.mcp_server import McpServer, serve_stdio
 
 
-def run_stdio_server(
-    *, config: str | None = None, workspace: str | None = None, allow_external: bool = False
-) -> None:
+def run_stdio_server(*, config: str | None = None, workspace: str | None = None, allow_external: bool = False) -> None:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     settings = load_settings(config)
     engine = GuardrailEngine(GuardrailPolicy.from_config(settings.guardrails))

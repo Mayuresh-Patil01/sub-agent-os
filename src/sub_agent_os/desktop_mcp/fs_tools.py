@@ -281,9 +281,7 @@ class FileTools:
     async def copy(self, args: TransferArgs) -> dict[str, Any]:
         source, destination = self._transfer_paths(args)
         if source.is_dir():
-            await asyncio.to_thread(
-                shutil.copytree, source, destination, symlinks=True, dirs_exist_ok=args.overwrite
-            )
+            await asyncio.to_thread(shutil.copytree, source, destination, symlinks=True, dirs_exist_ok=args.overwrite)
         else:
             await asyncio.to_thread(shutil.copy2, source, destination, follow_symlinks=False)
         return {"source": args.source, "destination": self.workspace.display(destination)}
@@ -304,26 +302,86 @@ class FileTools:
     def register(self, registry: ToolRegistry) -> None:
         r, w = ActionLevel.READ_ONLY, ActionLevel.LOCAL_WRITE
         tools: list[ToolDefinition[Any]] = [
-            model_tool("fs_read", "Read a text file from the workspace.", ReadArgs, self.read,
-                       level=r, summarize=lambda a: f"read {a.path}"),
-            model_tool("fs_stat", "Show metadata for a workspace path.", PathArgs, self.stat,
-                       level=r, summarize=lambda a: f"stat {a.path}"),
-            model_tool("fs_list", "List a workspace directory.", ListArgs, self.list_dir,
-                       level=r, summarize=lambda a: f"list {a.path} ({a.pattern})"),
-            model_tool("fs_search", "Find workspace files by glob and optional text.", SearchArgs,
-                       self.search, level=r, summarize=lambda a: f"search {a.glob} for {a.contains!r}"),
-            model_tool("fs_write", "Create or overwrite a text file (atomic).", WriteArgs, self.write,
-                       level=w, summarize=lambda a: f"write {len(a.content)} chars to {a.path}"),
-            model_tool("fs_append", "Append text to a file.", AppendArgs, self.append,
-                       level=w, summarize=lambda a: f"append {len(a.content)} chars to {a.path}"),
-            model_tool("fs_mkdir", "Create a directory (and parents).", PathArgs, self.mkdir,
-                       level=w, summarize=lambda a: f"mkdir {a.path}"),
-            model_tool("fs_move", "Move or rename a file or directory.", TransferArgs, self.move,
-                       level=w, summarize=lambda a: f"move {a.source} -> {a.destination}"),
-            model_tool("fs_copy", "Copy a file or directory.", TransferArgs, self.copy,
-                       level=w, summarize=lambda a: f"copy {a.source} -> {a.destination}"),
-            model_tool("fs_delete", "Delete by moving into the workspace trash (recoverable).",
-                       DeleteArgs, self.delete, level=w, summarize=lambda a: f"trash {a.path}"),
+            model_tool(
+                "fs_read",
+                "Read a text file from the workspace.",
+                ReadArgs,
+                self.read,
+                level=r,
+                summarize=lambda a: f"read {a.path}",
+            ),
+            model_tool(
+                "fs_stat",
+                "Show metadata for a workspace path.",
+                PathArgs,
+                self.stat,
+                level=r,
+                summarize=lambda a: f"stat {a.path}",
+            ),
+            model_tool(
+                "fs_list",
+                "List a workspace directory.",
+                ListArgs,
+                self.list_dir,
+                level=r,
+                summarize=lambda a: f"list {a.path} ({a.pattern})",
+            ),
+            model_tool(
+                "fs_search",
+                "Find workspace files by glob and optional text.",
+                SearchArgs,
+                self.search,
+                level=r,
+                summarize=lambda a: f"search {a.glob} for {a.contains!r}",
+            ),
+            model_tool(
+                "fs_write",
+                "Create or overwrite a text file (atomic).",
+                WriteArgs,
+                self.write,
+                level=w,
+                summarize=lambda a: f"write {len(a.content)} chars to {a.path}",
+            ),
+            model_tool(
+                "fs_append",
+                "Append text to a file.",
+                AppendArgs,
+                self.append,
+                level=w,
+                summarize=lambda a: f"append {len(a.content)} chars to {a.path}",
+            ),
+            model_tool(
+                "fs_mkdir",
+                "Create a directory (and parents).",
+                PathArgs,
+                self.mkdir,
+                level=w,
+                summarize=lambda a: f"mkdir {a.path}",
+            ),
+            model_tool(
+                "fs_move",
+                "Move or rename a file or directory.",
+                TransferArgs,
+                self.move,
+                level=w,
+                summarize=lambda a: f"move {a.source} -> {a.destination}",
+            ),
+            model_tool(
+                "fs_copy",
+                "Copy a file or directory.",
+                TransferArgs,
+                self.copy,
+                level=w,
+                summarize=lambda a: f"copy {a.source} -> {a.destination}",
+            ),
+            model_tool(
+                "fs_delete",
+                "Delete by moving into the workspace trash (recoverable).",
+                DeleteArgs,
+                self.delete,
+                level=w,
+                summarize=lambda a: f"trash {a.path}",
+            ),
         ]
         for tool in tools:
             registry.register(tool)

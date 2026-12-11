@@ -120,9 +120,7 @@ def _parse_blocks(raw: Any, role: Role, where: str) -> list[ContentPart]:
             data, url, _, media_type = _media_source(require_dict(item.get("source"), f"{at}.source"), at)
             parts.append(ImagePart(media_type=media_type if data else "image/png", data=data, url=url))
         elif kind == "document":
-            data, url, text, media_type = _media_source(
-                require_dict(item.get("source"), f"{at}.source"), at
-            )
+            data, url, text, media_type = _media_source(require_dict(item.get("source"), f"{at}.source"), at)
             title = item.get("title")
             parts.append(
                 DocumentPart(

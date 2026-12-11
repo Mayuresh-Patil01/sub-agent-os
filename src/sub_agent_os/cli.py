@@ -8,6 +8,7 @@ import json
 import sys
 import time
 from collections.abc import Callable, Coroutine, Sequence
+from pathlib import Path
 from typing import Any
 
 from sub_agent_os import __version__
@@ -65,7 +66,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
     port = args.port or settings.server.port
     settings = settings.model_copy(update={"server": settings.server.model_copy(update={"host": host, "port": port})})
     app = create_app(settings=settings)
-    print(f"sub-agent-os {__version__}: proxy http://{host}:{port}/v1, dashboard http://{host}:{port}/", file=sys.stderr)
+    print(
+        f"sub-agent-os {__version__}: proxy http://{host}:{port}/v1, dashboard http://{host}:{port}/", file=sys.stderr
+    )
     uvicorn.run(app, host=host, port=port, log_level=args.log_level)
     return 0
 
@@ -122,7 +125,9 @@ async def cmd_quota(args: argparse.Namespace) -> int:
                     reset = ""
                     if window.resets_at and window.used + window.reserved:
                         reset = f", frees up in {max(0, int(window.resets_at - time.time())) // 60} min"
-                    print(f"  {window.name:12} {window.used + window.reserved:>6}/{window.limit:<6} {window.unit}{reset}")
+                    print(
+                        f"  {window.name:12} {window.used + window.reserved:>6}/{window.limit:<6} {window.unit}{reset}"
+                    )
 
         _print({k: v.model_dump(mode="json") for k, v in snapshot.items()}, args.json, human)
         return 0
@@ -199,12 +204,16 @@ async def cmd_workflow(args: argparse.Namespace) -> int:
             print(f"unknown workflow {args.name!r}", file=sys.stderr)
             return 2
         if args.workflow_command == "show":
-            print(open(workflow.script_path, encoding="utf-8").read())
+            print(await asyncio.to_thread(Path(workflow.script_path).read_text, "utf-8"))
             return 0
         extra = ["--headed"] if args.headed else []
         result = await runtime.workflow_runner.run_subprocess(workflow, _pairs(args.param, "--param"), extra_args=extra)
         store.record_run(workflow.name, ok=result.ok)
-        _print(result.model_dump(mode="json"), args.json, lambda: print(json.dumps(result.outputs, indent=2) if result.ok else result.error))
+        _print(
+            result.model_dump(mode="json"),
+            args.json,
+            lambda: print(json.dumps(result.outputs, indent=2) if result.ok else result.error),
+        )
         return 0 if result.ok else 1
 
     return await _with_runtime(args, body)
@@ -217,11 +226,13 @@ async def cmd_browser_open(args: argparse.Namespace) -> int:
     config = settings.browser.model_copy(update={"headless": False})
     async with BrowserSession(config) as session:
         page = await session.page()
+        closed = asyncio.Event()
+        page.on("close", lambda _: closed.set())
+        page.context.on("close", lambda _: closed.set())
         if args.url:
             await page.goto(args.url)
         print("Log in to your providers in the opened window; close it (or press Ctrl+C) when done.", file=sys.stderr)
-        while session.is_connected and not page.is_closed():
-            await asyncio.sleep(1)
+        await closed.wait()
     return 0
 
 
@@ -269,8 +280,10 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--log-level", default="info")
     serve.set_defaults(handler=cmd_serve)
 
-    for name, handler, text in (("ask", cmd_ask, "send one prompt through the router"),
-                                ("route", cmd_route, "explain how a prompt would be routed (no call)")):
+    for name, handler, text in (
+        ("ask", cmd_ask, "send one prompt through the router"),
+        ("route", cmd_route, "explain how a prompt would be routed (no call)"),
+    ):
         command = sub.add_parser(name, parents=[common], help=text)
         command.add_argument("prompt")
         command.add_argument("--model", default="auto", help="auto, auto:<task> or a provider alias")

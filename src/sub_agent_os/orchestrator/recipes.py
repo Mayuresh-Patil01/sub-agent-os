@@ -145,9 +145,7 @@ class WorkflowRunStep(BaseStep):
         return list(self.params.values())
 
 
-RecipeStep = Annotated[
-    LLMStep | CrossCheckStep | ToolStep | BrowserStep | WorkflowRunStep, Field(discriminator="kind")
-]
+RecipeStep = Annotated[LLMStep | CrossCheckStep | ToolStep | BrowserStep | WorkflowRunStep, Field(discriminator="kind")]
 
 
 def _strings(value: Any) -> list[str]:
@@ -253,7 +251,13 @@ def load_recipe(path: str | Path) -> Recipe:
 def _coerce(name: str, spec: RecipeInput, value: Any) -> Any:
     try:
         if spec.type == "string":
-            return value if isinstance(value, str) else json.dumps(value) if isinstance(value, (dict, list)) else str(value)
+            return (
+                value
+                if isinstance(value, str)
+                else json.dumps(value)
+                if isinstance(value, (dict, list))
+                else str(value)
+            )
         if spec.type == "integer":
             return int(value)
         if spec.type == "number":

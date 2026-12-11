@@ -45,20 +45,40 @@ async def test_mock_personas_and_usage() -> None:
     claude = MockProvider("claude_pro", config({"kind": "mock", "persona": "claude"}))
     gemini = MockProvider("gemini_pro", config({"kind": "mock", "persona": "gemini"}))
     code = await claude.complete(request("write a sort function"))
-    assert "```python" in code.text() and code.usage.output_tokens > 0
+    assert "```python" in code.text()
+    assert code.usage.output_tokens > 0
     assert "Sources:" in (await gemini.complete(request("research batteries"))).text()
 
 
 async def test_mock_tool_calls_and_json_follow_schemas() -> None:
     provider = MockProvider("m", config({"kind": "mock"}))
-    tool = ToolSpec(name="get_weather", parameters={"type": "object", "properties": {"city": {"type": "string"}, "days": {"type": "integer", "minimum": 1}}, "required": ["city"]})
+    tool = ToolSpec(
+        name="get_weather",
+        parameters={
+            "type": "object",
+            "properties": {"city": {"type": "string"}, "days": {"type": "integer", "minimum": 1}},
+            "required": ["city"],
+        },
+    )
     call = await provider.complete(request("use get_weather for Paris", tools=[tool]))
     assert call.finish_reason is FinishReason.TOOL_CALLS
     assert call.tool_calls()[0].arguments == {"city": "example city", "days": 1}
     forced = await provider.complete(request("hi", tools=[tool], tool_choice=ToolChoice(mode="required")))
     assert forced.tool_calls()[0].name == "get_weather"
-    schema = {"type": "object", "properties": {"tags": {"type": "array", "items": {"enum": ["a", "b"]}, "minItems": 2}, "ok": {"type": "boolean"}}}
-    data = json.loads((await provider.complete(request("x", response_format=ResponseFormat(type="json_schema", json_schema=schema)))).text())
+    schema = {
+        "type": "object",
+        "properties": {
+            "tags": {"type": "array", "items": {"enum": ["a", "b"]}, "minItems": 2},
+            "ok": {"type": "boolean"},
+        },
+    }
+    data = json.loads(
+        (
+            await provider.complete(
+                request("x", response_format=ResponseFormat(type="json_schema", json_schema=schema))
+            )
+        ).text()
+    )
     assert data == {"tags": ["a", "a"], "ok": True}
 
 
@@ -76,11 +96,14 @@ async def test_mock_scripting_failure_injection_and_hard_cap() -> None:
     await provider.complete(request())
     with pytest.raises(QuotaExhaustedError) as caught:
         await provider.complete(request())
-    assert "usage limit reached" in str(caught.value) and caught.value.reset_at == clock.now() + 60
+    assert "usage limit reached" in str(caught.value)
+    assert caught.value.reset_at == clock.now() + 60
 
 
 def test_example_from_schema_handles_combinators_and_formats() -> None:
-    assert example_from_schema({"anyOf": [{"type": "null"}, {"type": "string", "format": "email"}]}) == "user@example.com"
+    assert (
+        example_from_schema({"anyOf": [{"type": "null"}, {"type": "string", "format": "email"}]}) == "user@example.com"
+    )
     assert example_from_schema({"type": ["null", "number"], "minimum": 2}) == 2.0
     assert example_from_schema({"const": 7}) == 7
     assert example_from_schema(None) == {}
@@ -93,10 +116,15 @@ def test_transcript_and_emulated_tool_parsing() -> None:
     tool = ToolSpec(name="lookup", description="find things")
     req = request("find cats", tools=[tool], system="be brief")
     transcript = render_transcript(req)
-    assert "[System]" in transcript and '"tool_call"' in transcript and "lookup" in transcript
+    assert "[System]" in transcript
+    assert '"tool_call"' in transcript
+    assert "lookup" in transcript
     assert render_transcript(request("just this")) == "just this"
-    parts, finish = parse_emulated_output('```json\n{"tool_call": {"name": "lookup", "arguments": {"q": "cats"}}}\n```', req)
-    assert finish is FinishReason.TOOL_CALLS and parts[0].type == "tool_call"
+    parts, finish = parse_emulated_output(
+        '```json\n{"tool_call": {"name": "lookup", "arguments": {"q": "cats"}}}\n```', req
+    )
+    assert finish is FinishReason.TOOL_CALLS
+    assert parts[0].type == "tool_call"
     parts, finish = parse_emulated_output('{"tool_call": {"name": "unknown_tool"}}', req)
     assert finish is FinishReason.STOP  # unknown tools are not invented
     json_req = request("x", response_format=ResponseFormat(type="json_object"))
@@ -110,9 +138,12 @@ def test_reset_hint_parsing() -> None:
     assert parse_reset_hint("Try again in 2 hours", now=now) == now + 7200
     assert parse_reset_hint("resets in 45 minutes", now=now) == now + 2700
     three_pm = parse_reset_hint("You've reached your limit. Try again after 3:00 PM.", now=now)
-    assert three_pm is not None and datetime.fromtimestamp(three_pm).hour == 15
+    assert three_pm is not None
+    assert datetime.fromtimestamp(three_pm).hour == 15
     nine_am = parse_reset_hint("limit resets at 9am", now=now)
-    assert nine_am is not None and nine_am > now and datetime.fromtimestamp(nine_am).hour == 9  # tomorrow
+    assert nine_am is not None
+    assert nine_am > now
+    assert datetime.fromtimestamp(nine_am).hour == 9
     assert parse_reset_hint("no time here", now=now) is None
 
 
@@ -120,7 +151,8 @@ def test_limit_error_classification() -> None:
     quota = limit_error("Quota exceeded (RESOURCE_EXHAUSTED)", provider="g", now=0)
     throttle = limit_error("429 Too Many Requests, try again in 30 seconds", provider="g", now=0)
     assert isinstance(quota, QuotaExhaustedError)
-    assert isinstance(throttle, RateLimitedError) and throttle.retry_after == 30
+    assert isinstance(throttle, RateLimitedError)
+    assert throttle.retry_after == 30
     assert limit_error("all good", provider="g", now=0) is None
 
 
@@ -146,14 +178,21 @@ def cli(mode: str, *, output: dict[str, Any] | None = None, arg: bool = False, t
     )
 
 
-CLAUDE_OUT = {"format": "json", "text_path": "result", "error_flag_path": "is_error",
-              "input_tokens_path": "usage.input_tokens", "output_tokens_path": "usage.output_tokens"}
+CLAUDE_OUT = {
+    "format": "json",
+    "text_path": "result",
+    "error_flag_path": "is_error",
+    "input_tokens_path": "usage.input_tokens",
+    "output_tokens_path": "usage.output_tokens",
+}
 
 
 async def test_cli_claude_style_json() -> None:
     response = await cli("claude_ok", output=CLAUDE_OUT).complete(request("summarise the plan"))
-    assert response.text().startswith("claude says:") and "summarise the plan" in response.text()
-    assert response.usage.input_tokens == 11 and response.usage.output_tokens == 7
+    assert response.text().startswith("claude says:")
+    assert "summarise the plan" in response.text()
+    assert response.usage.input_tokens == 11
+    assert response.usage.output_tokens == 7
 
 
 async def test_cli_usage_limit_becomes_quota_error_with_reset() -> None:
@@ -163,9 +202,13 @@ async def test_cli_usage_limit_becomes_quota_error_with_reset() -> None:
 
 
 async def test_cli_gemini_json_and_arg_mode() -> None:
-    provider = cli("gemini_ok", output={"format": "json", "text_path": "response", "error_message_path": "error.message"}, arg=True)
+    provider = cli(
+        "gemini_ok", output={"format": "json", "text_path": "response", "error_message_path": "error.message"}, arg=True
+    )
     assert "gemini says" in (await provider.complete(request("hi gemini"))).text()
-    quota = cli("gemini_quota", output={"format": "json", "text_path": "response", "error_message_path": "error.message"})
+    quota = cli(
+        "gemini_quota", output={"format": "json", "text_path": "response", "error_message_path": "error.message"}
+    )
     with pytest.raises(QuotaExhaustedError):
         await quota.complete(request())
 
@@ -207,7 +250,9 @@ def test_dig() -> None:
 # --------------------------------------------------------------------------- HTTP APIs
 
 
-def transport(status: int, body: Any, headers: dict[str, str] | None = None, seen: list[httpx.Request] | None = None) -> httpx.MockTransport:
+def transport(
+    status: int, body: Any, headers: dict[str, str] | None = None, seen: list[httpx.Request] | None = None
+) -> httpx.MockTransport:
     def handler(req: httpx.Request) -> httpx.Response:
         if seen is not None:
             seen.append(req)
@@ -218,25 +263,46 @@ def transport(status: int, body: Any, headers: dict[str, str] | None = None, see
 
 async def test_anthropic_api_adapter_sends_proper_request() -> None:
     seen: list[httpx.Request] = []
-    body = {"model": "claude-x", "content": [{"type": "text", "text": "hi!"}], "stop_reason": "end_turn", "usage": {"input_tokens": 4, "output_tokens": 2}}
+    body = {
+        "model": "claude-x",
+        "content": [{"type": "text", "text": "hi!"}],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 4, "output_tokens": 2},
+    }
     client = httpx.AsyncClient(transport=transport(200, body, seen=seen))
-    provider = AnthropicApiProvider("claude_api", config({"kind": "anthropic_api", "model": "claude-x"}), client=client, environ={"ANTHROPIC_API_KEY": "sk-test"})
+    provider = AnthropicApiProvider(
+        "claude_api",
+        config({"kind": "anthropic_api", "model": "claude-x"}),
+        client=client,
+        environ={"ANTHROPIC_API_KEY": "sk-test"},
+    )
     response = await provider.complete(request("hello", system="sys"))
-    assert response.text() == "hi!" and response.usage.total_tokens == 6
+    assert response.text() == "hi!"
+    assert response.usage.total_tokens == 6
     sent = json.loads(seen[0].content)
-    assert seen[0].url.path == "/v1/messages" and seen[0].headers["x-api-key"] == "sk-test"
-    assert sent["system"] == "sys" and sent["model"] == "claude-x"
+    assert seen[0].url.path == "/v1/messages"
+    assert seen[0].headers["x-api-key"] == "sk-test"
+    assert sent["system"] == "sys"
+    assert sent["model"] == "claude-x"
     await client.aclose()
 
 
 async def test_openai_compatible_adapter_and_error_mapping() -> None:
     ok = {"model": "gemini-2.5-pro", "choices": [{"message": {"content": "from gemini"}, "finish_reason": "stop"}]}
     seen: list[httpx.Request] = []
-    cfg = config({"kind": "openai_api", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.5-pro", "api_key_env": "GEMINI_API_KEY"})
+    cfg = config(
+        {
+            "kind": "openai_api",
+            "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+            "model": "gemini-2.5-pro",
+            "api_key_env": "GEMINI_API_KEY",
+        }
+    )
     client = httpx.AsyncClient(transport=transport(200, ok, seen=seen))
     provider = OpenAIApiProvider("gemini_api", cfg, client=client, environ={"GEMINI_API_KEY": "g-key"})
     assert (await provider.complete(request())).text() == "from gemini"
-    assert seen[0].url.path.endswith("/chat/completions") and seen[0].headers["authorization"] == "Bearer g-key"
+    assert seen[0].url.path.endswith("/chat/completions")
+    assert seen[0].headers["authorization"] == "Bearer g-key"
 
     cases = [
         (429, {"error": {"message": "slow down"}}, {"retry-after": "7"}, RateLimitedError),
@@ -246,7 +312,12 @@ async def test_openai_compatible_adapter_and_error_mapping() -> None:
         (503, {"error": {"message": "overloaded"}}, None, ProviderUnavailableError),
     ]
     for status, payload, headers, error in cases:
-        failing = OpenAIApiProvider("g", cfg, client=httpx.AsyncClient(transport=transport(status, payload, headers)), environ={"GEMINI_API_KEY": "k"})
+        failing = OpenAIApiProvider(
+            "g",
+            cfg,
+            client=httpx.AsyncClient(transport=transport(status, payload, headers)),
+            environ={"GEMINI_API_KEY": "k"},
+        )
         with pytest.raises(error) as caught:
             await failing.complete(request())
         if isinstance(caught.value, RateLimitedError):
@@ -282,7 +353,8 @@ async def test_web_ui_provider_uses_driver_and_emulates_tools() -> None:
     driver = FakeDriver('{"tool_call": {"name": "lookup", "arguments": {"q": "x"}}}')
     provider = WebUIProvider("chatgpt_free", cfg, driver=driver)
     response = await provider.complete(request("find x", tools=[ToolSpec(name="lookup")]))
-    assert response.tool_calls()[0].name == "lookup" and "lookup" in driver.prompts[0]
+    assert response.tool_calls()[0].name == "lookup"
+    assert "lookup" in driver.prompts[0]
     limited = WebUIProvider("chatgpt_free", cfg, driver=FakeDriver(QuotaExhaustedError("limit", reset_at=5)))
     with pytest.raises(QuotaExhaustedError):
         await limited.complete(request())

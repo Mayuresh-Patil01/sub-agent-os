@@ -193,9 +193,7 @@ class Message(BaseModel):
 class ToolSpec(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     description: str = ""
-    parameters: dict[str, Any] = Field(
-        default_factory=lambda: {"type": "object", "properties": {}}
-    )
+    parameters: dict[str, Any] = Field(default_factory=lambda: {"type": "object", "properties": {}})
 
 
 class ToolChoice(BaseModel):

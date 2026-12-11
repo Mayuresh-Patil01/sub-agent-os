@@ -63,7 +63,13 @@ def test_session_window_anchors_at_first_request_and_resets(clock: FakeClock) ->
 
 
 def test_daily_window_resets_at_local_time(clock: FakeClock) -> None:
-    window = {"name": "daily", "kind": "daily", "limit": 2, "reset_time": "00:00", "reset_timezone": "America/Los_Angeles"}
+    window = {
+        "name": "daily",
+        "kind": "daily",
+        "limit": 2,
+        "reset_time": "00:00",
+        "reset_timezone": "America/Los_Angeles",
+    }
     la = ZoneInfo("America/Los_Angeles")
     clock.set(datetime(2026, 3, 10, 23, 0, tzinfo=la).timestamp())
     quota = manager(clock, window)
@@ -79,7 +85,9 @@ def test_daily_window_resets_at_local_time(clock: FakeClock) -> None:
 def test_daily_bounds_follow_wall_clock_across_dst() -> None:
     from sub_agent_os.core.config import QuotaWindowConfig
 
-    window = QuotaWindowConfig(name="d", kind="daily", limit=1, reset_time="00:00", reset_timezone="America/Los_Angeles")
+    window = QuotaWindowConfig.model_validate(
+        {"name": "d", "kind": "daily", "limit": 1, "reset_time": "00:00", "reset_timezone": "America/Los_Angeles"}
+    )
     la = ZoneInfo("America/Los_Angeles")
     start, end = daily_bounds(window, datetime(2026, 3, 8, 12, 0, tzinfo=la).timestamp())  # DST starts that night
     assert end - start == 23 * 3600
@@ -107,7 +115,8 @@ def test_near_limit_threshold(clock: FakeClock) -> None:
     assert quota.check("p").state is QuotaState.AVAILABLE  # 8/10 projected: not past 80%
     quota.record("p")
     check = quota.check("p")  # 9/10 projected: past the threshold
-    assert check.state is QuotaState.NEAR_LIMIT and check.allowed
+    assert check.state is QuotaState.NEAR_LIMIT
+    assert check.allowed
     assert "near limit" in check.reason
 
 
@@ -121,7 +130,8 @@ def test_reservations_prevent_concurrent_overshoot(clock: FakeClock) -> None:
     quota.commit(granted[1], tokens=42)
     quota.commit(granted[1], tokens=42)  # double commit is a no-op
     status = quota.status("p")
-    assert status.windows[0].used == 1 and status.windows[0].reserved == 2
+    assert status.windows[0].used == 1
+    assert status.windows[0].reserved == 2
 
 
 def test_try_reserve_can_refuse_near_limit(clock: FakeClock) -> None:
@@ -134,7 +144,9 @@ def test_provider_reported_exhaustion_creates_cooldown(clock: FakeClock) -> None
     quota = manager(clock, {"name": "w", "kind": "rolling", "window_s": 60, "limit": 100})
     until = quota.mark_exhausted("p", until=clock.now() + 600, reason="usage limit reached")
     check = quota.check("p")
-    assert check.state is QuotaState.COOLDOWN and not check.allowed and check.resets_at == until
+    assert check.state is QuotaState.COOLDOWN
+    assert not check.allowed
+    assert check.resets_at == until
     assert quota.mark_exhausted("p", until=clock.now() + 60, reason="shorter") == until  # never shortened
     clock.advance(600)
     assert quota.check("p").state is QuotaState.AVAILABLE
@@ -174,7 +186,8 @@ def test_usage_and_cooldowns_survive_restart(clock: FakeClock, tmp_path: Path, s
     second = manager(clock, window, store=store)
     status = second.status("p")
     assert status.windows[0].used == 2
-    assert status.state is QuotaState.COOLDOWN and status.cooldown_reason == "told so"
+    assert status.state is QuotaState.COOLDOWN
+    assert status.cooldown_reason == "told so"
     second.close()
 
 

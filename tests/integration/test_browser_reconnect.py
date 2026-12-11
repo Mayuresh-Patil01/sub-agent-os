@@ -40,10 +40,20 @@ class ExternalChrome:
 
     def start(self) -> None:
         self.process = subprocess.Popen(
-            [self.executable, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking",
-             "--disable-component-update", "--no-first-run", f"--remote-debugging-port={self.port}",
-             f"--user-data-dir={self.profile}", "about:blank"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            [
+                self.executable,
+                "--headless=new",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--no-first-run",
+                f"--remote-debugging-port={self.port}",
+                f"--user-data-dir={self.profile}",
+                "about:blank",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
@@ -78,8 +88,12 @@ async def sessions() -> AsyncIterator[SessionFactory]:
     created: list[BrowserSession] = []
 
     def factory(**config: object) -> BrowserSession:
-        defaults: dict[str, object] = {"headless": True, "reconnect_backoff_s": 0.2, "retry_backoff_s": 0.2,
-                                       "default_timeout_ms": 4000}
+        defaults: dict[str, object] = {
+            "headless": True,
+            "reconnect_backoff_s": 0.2,
+            "retry_backoff_s": 0.2,
+            "default_timeout_ms": 4000,
+        }
         session = BrowserSession(BrowserConfig.model_validate({**defaults, **config}), bus=EventBus())
         created.append(session)
         return session
@@ -101,16 +115,22 @@ async def test_cdp_browser_crash_is_survived_with_url_restore_and_healing(
     await asyncio.sleep(0.3)
     chrome.start()  # user restarts Chrome on the same port
     result = await agent.execute(ClickAction(ref=save.ref))
-    assert result.ok and result.reconnected and result.healed, result.error
-    assert session.reconnects >= 1 and session.mode == "cdp"
+    assert result.ok, result.error
+    assert result.reconnected
+    assert result.healed
+    assert session.reconnects >= 1
+    assert session.mode == "cdp"
     page = await session.page()
     assert page.url == f"{site_url}/rerender.html"  # last URL restored in the new browser
     assert await page.locator("#count").inner_text() == "1"
     names = [e.name for e in session._bus.history([EventKind.BROWSER])]  # type: ignore[union-attr]
-    assert "browser.disconnected" in names and "browser.reconnected" in names
+    assert "browser.disconnected" in names
+    assert "browser.reconnected" in names
 
 
-async def test_concurrent_recovery_reconnects_once(chrome: ExternalChrome, sessions: SessionFactory, site_url: str) -> None:
+async def test_concurrent_recovery_reconnects_once(
+    chrome: ExternalChrome, sessions: SessionFactory, site_url: str
+) -> None:
     session = sessions(cdp_url=chrome.url)
     agent = BrowserAgent(session)
     await agent.execute(NavigateAction(url=f"{site_url}/login.html"))
@@ -133,14 +153,18 @@ async def test_gives_up_after_bounded_attempts_when_browser_is_gone(
     chrome.kill()
     started = time.monotonic()
     result = await agent.execute(ClickAction(ref=button.ref))
-    assert not result.ok and result.reconnected
-    assert "BrowserDisconnectedError" in (result.error or "") and "after 2 attempts" in (result.error or "")
+    assert not result.ok
+    assert result.reconnected
+    assert "BrowserDisconnectedError" in (result.error or "")
+    assert "after 2 attempts" in (result.error or "")
     assert time.monotonic() - started < 30
     failures = [e for e in session._bus.history([EventKind.BROWSER]) if e.name == "browser.reconnect_failed"]  # type: ignore[union-attr]
     assert len(failures) >= 2
 
 
-async def test_persistent_profile_context_closed_externally(sessions: SessionFactory, site_url: str, tmp_path: Path) -> None:
+async def test_persistent_profile_context_closed_externally(
+    sessions: SessionFactory, site_url: str, tmp_path: Path
+) -> None:
     session = sessions(profile_dir=str(tmp_path / "profile"))
     agent = BrowserAgent(session)
     await agent.execute(NavigateAction(url=f"{site_url}/login.html"))
@@ -149,7 +173,8 @@ async def test_persistent_profile_context_closed_externally(sessions: SessionFac
     assert session.context is not None
     await session.context.close()  # e.g. the user closed the browser window
     snapshot = await agent.snapshot()
-    assert snapshot.url == f"{site_url}/login.html" and session.reconnects == 1
+    assert snapshot.url == f"{site_url}/login.html"
+    assert session.reconnects == 1
     reopened = await session.page()
     assert await reopened.evaluate("localStorage.getItem('logged_in')") == "yes"  # same profile on disk
 
@@ -170,6 +195,7 @@ async def test_closing_a_cdp_session_leaves_the_users_browser_running(
     session = sessions(cdp_url=chrome.url)
     await BrowserAgent(session).execute(NavigateAction(url=f"{site_url}/login.html"))
     await session.close()
-    assert chrome.process is not None and chrome.process.poll() is None
-    with urllib.request.urlopen(f"{chrome.url}/json/version", timeout=2) as response:
-        assert response.status == 200
+    assert chrome.process is not None
+    assert chrome.process.poll() is None
+    status = await asyncio.to_thread(lambda: urllib.request.urlopen(f"{chrome.url}/json/version", timeout=2).status)
+    assert status == 200

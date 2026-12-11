@@ -104,9 +104,7 @@ class Subscription:
 
 
 class EventBus:
-    def __init__(
-        self, *, history_size: int = 2000, queue_size: int = 1000, clock: Clock | None = None
-    ) -> None:
+    def __init__(self, *, history_size: int = 2000, queue_size: int = 1000, clock: Clock | None = None) -> None:
         self._clock: Clock = clock or SystemClock()
         self._history: deque[Event] = deque(maxlen=history_size)
         self._subscribers: list[Subscription] = []
@@ -121,12 +119,8 @@ class EventBus:
                 subscription.offer(event)
         return event
 
-    def subscribe(
-        self, kinds: Iterable[EventKind] | None = None, *, maxsize: int | None = None
-    ) -> Subscription:
-        subscription = Subscription(
-            self, frozenset(kinds) if kinds is not None else None, maxsize or self._queue_size
-        )
+    def subscribe(self, kinds: Iterable[EventKind] | None = None, *, maxsize: int | None = None) -> Subscription:
+        subscription = Subscription(self, frozenset(kinds) if kinds is not None else None, maxsize or self._queue_size)
         self._subscribers.append(subscription)
         return subscription
 
@@ -134,9 +128,7 @@ class EventBus:
         if subscription in self._subscribers:
             self._subscribers.remove(subscription)
 
-    def history(
-        self, kinds: Iterable[EventKind] | None = None, *, limit: int | None = None
-    ) -> list[Event]:
+    def history(self, kinds: Iterable[EventKind] | None = None, *, limit: int | None = None) -> list[Event]:
         wanted = frozenset(kinds) if kinds is not None else None
         events = [e for e in self._history if wanted is None or e.kind in wanted]
         return events[-limit:] if limit else events

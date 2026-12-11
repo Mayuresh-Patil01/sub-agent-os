@@ -120,7 +120,7 @@ async def _select(target: Locator, values: list[str]) -> None:
         await target.select_option(value=values)
 '''
 
-MAIN = '''
+MAIN = """
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Compiled workflow: " + WORKFLOW["name"])
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-'''
+"""
 
 
 def _comment(text: str) -> str:
@@ -297,11 +297,17 @@ class WorkflowCompiler:
             after.append(f"await _expect_url(page, {_lit(step.expect_url)}, timeout_ms)")
         kind = step.kind
         if kind is StepKind.NAVIGATE:
-            return [f'await page.goto(_fill({_lit(step.value or "about:blank")}, params), wait_until="domcontentloaded")']
+            return [
+                f'await page.goto(_fill({_lit(step.value or "about:blank")}, params), wait_until="domcontentloaded")'
+            ]
         if kind is StepKind.CLICK:
             count = 2 if step.double else 1
-            return [locate, f"await target.click(button={_lit(step.button)}, click_count={count})",
-                    "await _settle(page, timeout_ms)", *after]
+            return [
+                locate,
+                f"await target.click(button={_lit(step.button)}, click_count={count})",
+                "await _settle(page, timeout_ms)",
+                *after,
+            ]
         if kind is StepKind.TYPE:
             fill = "fill" if step.clear else "press_sequentially"
             body = [locate, f"await target.{fill}(_fill({_lit(step.value or '')}, params))"]
@@ -334,7 +340,9 @@ class WorkflowCompiler:
             return [locate, f"outputs[{name}] = (await target.inner_text()).strip()"]
         if kind is StepKind.WAIT:
             if step.value:
-                return [f'await page.get_by_text({_lit(step.value)}).first.wait_for(state="visible", timeout=timeout_ms)']
+                return [
+                    f'await page.get_by_text({_lit(step.value)}).first.wait_for(state="visible", timeout=timeout_ms)'
+                ]
             return [f"await asyncio.sleep({float(step.seconds or 1.0)!r})"]
         assert kind is StepKind.TOOL
         return [

@@ -131,8 +131,12 @@ class GuardrailEngine:
                     approved=False, reason=f"confirmation hook failed: {exc}", decided_by="error"
                 )
             else:
-                decision = raw if isinstance(raw, ConfirmationDecision) else ConfirmationDecision(
-                    approved=bool(raw), reason="approved" if raw else "declined", decided_by="hook"
+                decision = (
+                    raw
+                    if isinstance(raw, ConfirmationDecision)
+                    else ConfirmationDecision(
+                        approved=bool(raw), reason="approved" if raw else "declined", decided_by="hook"
+                    )
                 )
         self._audit.append(AuditEntry(ts=self._clock.now(), request=request, decision=decision))
         if self._bus is not None:
@@ -167,9 +171,7 @@ async def approve_all(request: ActionRequest) -> ConfirmationDecision:
 class ConsoleConfirmationHook:
     """Ask on the terminal. Suitable for interactive CLI sessions."""
 
-    def __init__(
-        self, *, input_fn: Callable[[str], str] = input, output: TextIO | None = None
-    ) -> None:
+    def __init__(self, *, input_fn: Callable[[str], str] = input, output: TextIO | None = None) -> None:
         self._input = input_fn
         self._output = output or sys.stderr
 
@@ -208,9 +210,7 @@ class PendingConfirmations:
                 future.cancel()
                 self._publish("confirmation.expired", id=request.id)
 
-    def resolve(
-        self, request_id: str, approved: bool, *, reason: str = "", decided_by: str = "dashboard"
-    ) -> bool:
+    def resolve(self, request_id: str, approved: bool, *, reason: str = "", decided_by: str = "dashboard") -> bool:
         entry = self._pending.get(request_id)
         if entry is None or entry[1].done():
             return False

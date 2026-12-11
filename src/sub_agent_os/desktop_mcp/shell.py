@@ -193,7 +193,15 @@ class SandboxedShell:
             raise SandboxViolationError(f"{plan.argv[0]!r} is allowed but not installed")
         timeout = timeout_s or self.config.timeout_s
         if os.name == "posix":
-            argv = [sys.executable, "-I", "-c", _LAUNCHER, json.dumps(self._limits(timeout)), executable, *plan.argv[1:]]
+            argv = [
+                sys.executable,
+                "-I",
+                "-c",
+                _LAUNCHER,
+                json.dumps(self._limits(timeout)),
+                executable,
+                *plan.argv[1:],
+            ]
         else:  # pragma: no cover - resource limits are POSIX-only
             argv = [executable, *plan.argv[1:]]
         started = time.perf_counter()

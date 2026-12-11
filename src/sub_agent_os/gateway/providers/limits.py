@@ -24,9 +24,7 @@ _EPOCH = re.compile(r"(?<!\d)(1[6-9]\d{8})(?!\d)")
 _RELATIVE = re.compile(
     r"\bin\s+(?:about\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b", re.I
 )
-_CLOCK = re.compile(
-    r"\b(?:after|at|until|resets?(?:\s+at)?)\s+(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?\b", re.I
-)
+_CLOCK = re.compile(r"\b(?:after|at|until|resets?(?:\s+at)?)\s+(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?\b", re.I)
 
 
 def looks_like_quota_message(text: str) -> bool:

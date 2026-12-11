@@ -43,12 +43,54 @@ from sub_agent_os.desktop_mcp.registry import ToolResult
 
 PLAYWRIGHT_ROLES = frozenset(
     {
-        "alert", "alertdialog", "article", "banner", "button", "cell", "checkbox", "columnheader",
-        "combobox", "complementary", "contentinfo", "dialog", "form", "grid", "gridcell", "heading",
-        "img", "link", "list", "listbox", "listitem", "main", "menu", "menubar", "menuitem",
-        "menuitemcheckbox", "menuitemradio", "navigation", "option", "paragraph", "radio",
-        "radiogroup", "region", "row", "rowheader", "search", "searchbox", "slider", "spinbutton",
-        "status", "switch", "tab", "table", "tablist", "tabpanel", "textbox", "toolbar", "tree",
+        "alert",
+        "alertdialog",
+        "article",
+        "banner",
+        "button",
+        "cell",
+        "checkbox",
+        "columnheader",
+        "combobox",
+        "complementary",
+        "contentinfo",
+        "dialog",
+        "form",
+        "grid",
+        "gridcell",
+        "heading",
+        "img",
+        "link",
+        "list",
+        "listbox",
+        "listitem",
+        "main",
+        "menu",
+        "menubar",
+        "menuitem",
+        "menuitemcheckbox",
+        "menuitemradio",
+        "navigation",
+        "option",
+        "paragraph",
+        "radio",
+        "radiogroup",
+        "region",
+        "row",
+        "rowheader",
+        "search",
+        "searchbox",
+        "slider",
+        "spinbutton",
+        "status",
+        "switch",
+        "tab",
+        "table",
+        "tablist",
+        "tabpanel",
+        "textbox",
+        "toolbar",
+        "tree",
         "treeitem",
     }
 )
@@ -67,7 +109,11 @@ def locator_candidates(element: ElementDescriptor, *, prefer_css: bool = False) 
         semantic.append(LocatorCandidate(by="role", role=element.role, value=name, nth=element.nth))
     if attrs.get("id"):
         identifier = attrs["id"]
-        css = f"#{identifier}" if _SIMPLE_ID.match(identifier) else f'[id="{identifier.replace(chr(34), chr(92) + chr(34))}"]'
+        css = (
+            f"#{identifier}"
+            if _SIMPLE_ID.match(identifier)
+            else f'[id="{identifier.replace(chr(34), chr(92) + chr(34))}"]'
+        )
         structural.append(LocatorCandidate(by="css", value=css))
     if attrs.get("placeholder"):
         semantic.append(LocatorCandidate(by="placeholder", value=attrs["placeholder"]))
@@ -115,6 +161,10 @@ class WorkflowRecorder:
         self._active = True
         self._name, self._goal, self._start_url = name, goal, start_url
         self._params = {k: v for k, v in (params or {}).items() if v}
+        if start_url:
+            # replays start wherever they are asked to (a moved page must fail loudly, not
+            # silently replay the old one)
+            self._params.setdefault("start_url", start_url)
         self._secret_names = set(secret_names)
         self._steps, self._outputs, self._extra_params = [], [], []
 
@@ -204,7 +254,9 @@ class WorkflowRecorder:
         if not success or not self._steps:
             return None
         params = [
-            WorkflowParam(name=name, default=None if name in self._secret_names else value, secret=name in self._secret_names)
+            WorkflowParam(
+                name=name, default=None if name in self._secret_names else value, secret=name in self._secret_names
+            )
             for name, value in self._params.items()
         ]
         known = {p.name for p in params}

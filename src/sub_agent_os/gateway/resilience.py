@@ -53,9 +53,7 @@ class CircuitBreaker:
     def available(self) -> bool:
         """Non-mutating check used when planning a route."""
         state = self.state
-        return state is CircuitState.CLOSED or (
-            state is CircuitState.HALF_OPEN and not self._trial_in_flight
-        )
+        return state is CircuitState.CLOSED or (state is CircuitState.HALF_OPEN and not self._trial_in_flight)
 
     def acquire(self) -> bool:
         """Mutating check used right before dispatching a request."""

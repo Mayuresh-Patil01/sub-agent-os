@@ -462,9 +462,7 @@ class QuotaManager:
 
     # -- mutations -----------------------------------------------------------
 
-    def try_reserve(
-        self, provider: str, *, est_tokens: int = 0, allow_near_limit: bool = True
-    ) -> Reservation | None:
+    def try_reserve(self, provider: str, *, est_tokens: int = 0, allow_near_limit: bool = True) -> Reservation | None:
         with self._lock:
             check = self._check_locked(provider, 1, est_tokens)
             if not check.allowed or (check.state is QuotaState.NEAR_LIMIT and not allow_near_limit):
@@ -498,9 +496,7 @@ class QuotaManager:
         if removed is not None:
             self._publish(reservation.provider)
 
-    def record(
-        self, provider: str, *, requests: int = 1, tokens: int = 0, ts: float | None = None
-    ) -> None:
+    def record(self, provider: str, *, requests: int = 1, tokens: int = 0, ts: float | None = None) -> None:
         """Record usage that did not go through a reservation (imports, manual use)."""
         with self._lock:
             self._config(provider)
@@ -542,9 +538,7 @@ class QuotaManager:
         if self._bus is None:
             return
         status = self.status(provider)
-        self._bus.publish(
-            EventKind.QUOTA, "quota.updated", provider=provider, status=status.model_dump(mode="json")
-        )
+        self._bus.publish(EventKind.QUOTA, "quota.updated", provider=provider, status=status.model_dump(mode="json"))
 
     def close(self) -> None:
         self._store.close()

@@ -43,7 +43,8 @@ async def test_three_tier_policy() -> None:
     assert (await engine.evaluate(request(ActionLevel.READ_ONLY))).approved
     assert (await engine.evaluate(request(ActionLevel.LOCAL_WRITE))).approved
     external = await engine.evaluate(request(ActionLevel.EXTERNAL_ACTION))
-    assert not external.approved and "no confirmation hook" in external.reason
+    assert not external.approved
+    assert "no confirmation hook" in external.reason
     with pytest.raises(ActionDeniedError):
         await engine.authorize(request(ActionLevel.EXTERNAL_ACTION))
     assert len(engine.audit_log) == 4
@@ -61,20 +62,25 @@ async def test_hooks_approve_deny_timeout_and_crash() -> None:
 
     timeout = GuardrailEngine(GuardrailPolicy(confirmation_timeout_s=0.05), hook=slow)
     decision = await timeout.evaluate(request(ActionLevel.EXTERNAL_ACTION))
-    assert not decision.approved and decision.decided_by == "timeout"
+    assert not decision.approved
+    assert decision.decided_by == "timeout"
 
     async def broken(_: ActionRequest) -> bool:
         raise RuntimeError("hook crashed")
 
     crashed = await GuardrailEngine(hook=broken).evaluate(request(ActionLevel.EXTERNAL_ACTION))
-    assert not crashed.approved and "hook crashed" in crashed.reason  # fails closed
+    assert not crashed.approved
+    assert "hook crashed" in crashed.reason
 
 
 async def test_policy_ceiling_and_stricter_auto_approval() -> None:
-    read_only = GuardrailEngine(GuardrailPolicy(auto_approve_up_to=ActionLevel.READ_ONLY, max_level=ActionLevel.LOCAL_WRITE), hook=approve_all)
+    read_only = GuardrailEngine(
+        GuardrailPolicy(auto_approve_up_to=ActionLevel.READ_ONLY, max_level=ActionLevel.LOCAL_WRITE), hook=approve_all
+    )
     assert (await read_only.evaluate(request(ActionLevel.LOCAL_WRITE))).decided_by == "approve_all"
     ceiling = await read_only.evaluate(request(ActionLevel.EXTERNAL_ACTION))
-    assert not ceiling.approved and "disabled" in ceiling.reason
+    assert not ceiling.approved
+    assert "disabled" in ceiling.reason
 
 
 async def test_pending_confirmations_round_trip() -> None:
@@ -107,7 +113,9 @@ async def test_console_hook_reads_terminal_answer() -> None:
     sink = Sink()
     hook = ConsoleConfirmationHook(input_fn=lambda _: "y", output=sink)  # type: ignore[arg-type]
     decision = await hook(request(ActionLevel.EXTERNAL_ACTION))
-    assert isinstance(decision, ConfirmationDecision) and decision.approved and "Approve?" in sink.text
+    assert isinstance(decision, ConfirmationDecision)
+    assert decision.approved
+    assert "Approve?" in sink.text
 
 
 def test_redaction_of_sensitive_arguments() -> None:
@@ -137,7 +145,8 @@ async def test_registry_lists_mcp_tools_with_schemas(toolkit: Any) -> None:
 async def test_file_tools_round_trip(toolkit: Any) -> None:
     call = toolkit.registry.call
     written = await call("fs_write", {"path": "notes/a.txt", "content": "hello\nworld"})
-    assert not written.is_error and written.structured["bytes"] == 11
+    assert not written.is_error
+    assert written.structured["bytes"] == 11
     assert (await call("fs_write", {"path": "notes/a.txt", "content": "x"})).is_error  # no silent overwrite
     await call("fs_append", {"path": "notes/a.txt", "content": "!"})
     read = await call("fs_read", {"path": "notes/a.txt"})
@@ -158,7 +167,8 @@ async def test_file_tools_round_trip(toolkit: Any) -> None:
 @pytest.mark.parametrize("path", ["../escape.txt", "/etc/passwd", "~/secrets", "a/../../b"])
 async def test_paths_cannot_escape_workspace(toolkit: Any, path: str) -> None:
     result = await toolkit.registry.call("fs_read", {"path": path})
-    assert result.is_error and "SandboxViolationError" in result.text()
+    assert result.is_error
+    assert "SandboxViolationError" in result.text()
 
 
 async def test_symlink_escape_is_blocked(toolkit: Any, tmp_path: Path) -> None:
@@ -166,7 +176,8 @@ async def test_symlink_escape_is_blocked(toolkit: Any, tmp_path: Path) -> None:
     outside.write_text("secret")
     os.symlink(outside, toolkit.workspace.root / "link.txt")
     result = await toolkit.registry.call("fs_read", {"path": "link.txt"})
-    assert result.is_error and "outside the workspace" in result.text()
+    assert result.is_error
+    assert "outside the workspace" in result.text()
 
 
 async def test_registry_protocol_errors(toolkit: Any) -> None:
@@ -242,35 +253,45 @@ def test_shell_rejections(shell: SandboxedShell, command: str, message: str) -> 
         shell.plan(command)
 
 
-async def test_shell_runs_in_workspace_with_scrubbed_env(shell: SandboxedShell, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_shell_runs_in_workspace_with_scrubbed_env(
+    shell: SandboxedShell, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
-    result = await shell.run(["python3", "-c", "import os; print(os.getcwd()); print(os.environ.get('ANTHROPIC_API_KEY'))"])
+    result = await shell.run(
+        ["python3", "-c", "import os; print(os.getcwd()); print(os.environ.get('ANTHROPIC_API_KEY'))"]
+    )
     assert result.exit_code == 0
     cwd, key = result.stdout.splitlines()
-    assert Path(cwd) == shell.workspace.root and key == "None"
+    assert Path(cwd) == shell.workspace.root
+    assert key == "None"
 
 
 async def test_shell_timeout_kills_process_group(shell: SandboxedShell) -> None:
     result = await shell.run(["python3", "-c", "import time; time.sleep(30)"], timeout_s=0.5)
-    assert result.timed_out and result.duration_ms < 5000
+    assert result.timed_out
+    assert result.duration_ms < 5000
 
 
 async def test_shell_output_is_capped_and_stdin_supported(tmp_path: Path) -> None:
     config = ShellConfig(extra_allow={"python3": ActionLevel.LOCAL_WRITE}, max_output_bytes=100)
     shell = SandboxedShell(Workspace(tmp_path / "ws"), config)
     big = await shell.run(["python3", "-c", "print('x' * 5000)"])
-    assert big.truncated and len(big.stdout) == 100
+    assert big.truncated
+    assert len(big.stdout) == 100
     echoed = await shell.run("cat", stdin="piped text")
     assert echoed.stdout == "piped text"
 
 
 async def test_shell_tool_goes_through_guardrails(toolkit: Any) -> None:
     allowed = await toolkit.registry.call("shell_run", {"command": "echo hello"})
-    assert not allowed.is_error and allowed.structured["stdout"].strip() == "hello"
+    assert not allowed.is_error
+    assert allowed.structured["stdout"].strip() == "hello"
     external = await toolkit.registry.call("shell_run", {"command": "curl https://example.com"})
-    assert external.is_error and "denied" in external.text()  # deny_all hook
+    assert external.is_error
+    assert "denied" in external.text()
     rejected = await toolkit.registry.call("shell_run", {"command": "cat /etc/passwd"})
-    assert rejected.is_error and "Not allowed" in rejected.text()
+    assert rejected.is_error
+    assert "Not allowed" in rejected.text()
 
 
 # --------------------------------------------------------------------------- apps

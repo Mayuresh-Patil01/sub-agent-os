@@ -34,7 +34,8 @@ def receive_until(ws: Any, predicate: Any, limit: int = 200) -> dict[str, Any]:
 
 def test_index_and_static_assets(client: TestClient) -> None:
     page = client.get("/")
-    assert page.status_code == 200 and "Delegation graph" in page.text
+    assert page.status_code == 200
+    assert "Delegation graph" in page.text
     assert client.get("/dashboard").status_code == 200
     assert "renderGraph" in client.get("/static/app.js").text
     assert "--claude" in client.get("/static/app.css").text
@@ -43,7 +44,8 @@ def test_index_and_static_assets(client: TestClient) -> None:
 def test_state_snapshot_shape(client: TestClient) -> None:
     client.post("/v1/chat/completions", json=CODE)
     state = client.get("/api/state").json()
-    assert state["meta"]["mock"] is True and state["meta"]["proxy_url"].endswith("/v1")
+    assert state["meta"]["mock"] is True
+    assert state["meta"]["proxy_url"].endswith("/v1")
     assert [p["name"] for p in state["providers"]] == ["claude_pro", "gemini_pro", "chatgpt_free"]
     assert state["quotas"]["claude_pro"]["windows"][0]["used"] == 1
     assert state["totals"]["requests"] == 1
@@ -70,15 +72,21 @@ def test_demo_recipe_produces_a_live_dag(client: TestClient) -> None:
         assert client.post("/api/demo").status_code == 202
         receive_until(ws, lambda m: m["type"] == "event" and m["event"]["name"] == "dag.run_finished")
     runs = client.get("/api/state").json()["runs"]
-    assert runs[0]["name"] == "demo-multi-ai-delegation" and runs[0]["status"] == "succeeded"
+    assert runs[0]["name"] == "demo-multi-ai-delegation"
+    assert runs[0]["status"] == "succeeded"
     providers = {n["id"]: n["provider"] for n in runs[0]["nodes"]}
-    assert providers["research"] == "gemini_pro" and providers["implement"] == "claude_pro"
+    assert providers["research"] == "gemini_pro"
+    assert providers["implement"] == "claude_pro"
 
 
 def test_run_recipe_endpoint_validates(client: TestClient) -> None:
     bad = client.post("/api/recipes/run", json={"recipe": "name: x\nsteps: []"})
-    assert bad.status_code == 400 and "invalid recipe" in bad.json()["error"]["message"]
-    good = client.post("/api/recipes/run", json={"recipe": '{"name": "j", "steps": [{"id": "a", "kind": "llm", "prompt": "hi"}]}', "format": "json"})
+    assert bad.status_code == 400
+    assert "invalid recipe" in bad.json()["error"]["message"]
+    good = client.post(
+        "/api/recipes/run",
+        json={"recipe": '{"name": "j", "steps": [{"id": "a", "kind": "llm", "prompt": "hi"}]}', "format": "json"},
+    )
     assert good.status_code == 202
     assert client.post("/api/recipes/run", json={"nope": 1}).status_code == 400
 
@@ -116,10 +124,17 @@ def test_dag_runs_reducer_orders_newest_first() -> None:
 
     bus = EventBus()
     for run in ("r1", "r2"):
-        bus.publish(EventKind.DAG, "dag.run_started", run_id=run, name=run, nodes=[{"id": "a", "label": "a", "kind": "llm", "needs": []}])
+        bus.publish(
+            EventKind.DAG,
+            "dag.run_started",
+            run_id=run,
+            name=run,
+            nodes=[{"id": "a", "label": "a", "kind": "llm", "needs": []}],
+        )
         time.sleep(0.001)
     bus.publish(EventKind.DAG, "dag.node_updated", run_id="r1", node_id="a", status="succeeded", provider="x")
     bus.publish(EventKind.DAG, "dag.run_finished", run_id="r1", status="succeeded")
     runs = dag_runs(bus.history())
     assert [r["run_id"] for r in runs] == ["r2", "r1"]
-    assert runs[1]["nodes"][0]["status"] == "succeeded" and runs[1]["status"] == "succeeded"
+    assert runs[1]["nodes"][0]["status"] == "succeeded"
+    assert runs[1]["status"] == "succeeded"

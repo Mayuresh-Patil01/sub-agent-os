@@ -48,6 +48,10 @@ class Harness:
             self.quota.record(provider)
 
 
+def circuit(h: Harness, provider: str) -> CircuitState:
+    return h.router.breakers[provider].state
+
+
 @pytest.fixture
 def make(tmp_path: Path, clock: FakeClock) -> Callable[..., Harness]:
     def build(overrides: dict[str, Any] | None = None) -> Harness:
@@ -68,16 +72,19 @@ def h(make: Callable[..., Harness]) -> Harness:
 async def test_routes_by_provider_strength(h: Harness, prompt: str, provider: str) -> None:
     response = await h.ask(prompt)
     assert response.provider == provider
-    assert response.route is not None and not response.route.spillover
+    assert response.route is not None
+    assert not response.route.spillover
 
 
 async def test_multimodal_prefers_gemini_and_skips_incapable(h: Harness) -> None:
     pdf = {"type": "document", "media_type": "application/pdf", "data": "JVBERi0" * 50}
     message = {"role": "user", "content": [{"type": "text", "text": "summarise"}, pdf]}
     decision = h.router.decide(ChatRequest.model_validate({"messages": [message]}))
-    assert decision.task is TaskKind.MULTIMODAL and decision.chosen == "gemini_pro"
+    assert decision.task is TaskKind.MULTIMODAL
+    assert decision.chosen == "gemini_pro"
     chatgpt = decision.evaluation("chatgpt_free")
-    assert chatgpt is not None and chatgpt.state is CandidateState.INCAPABLE  # no documents capability
+    assert chatgpt is not None
+    assert chatgpt.state is CandidateState.INCAPABLE
 
 
 async def test_oversized_context_has_no_route(h: Harness) -> None:
@@ -91,9 +98,11 @@ async def test_long_context_never_spills_to_small_context_window(h: Harness) -> 
     h.use("gemini_pro", 30)  # per-minute window full
     decision = h.router.decide(ChatRequest(messages=[Message.user("analyse " + "token " * 120_000)]))  # ~180k tokens
     assert decision.task is TaskKind.LONG_CONTEXT
-    assert decision.chosen == "claude_pro" and decision.spillover
+    assert decision.chosen == "claude_pro"
+    assert decision.spillover
     chatgpt = decision.evaluation("chatgpt_free")
-    assert chatgpt is not None and chatgpt.state is CandidateState.INCAPABLE
+    assert chatgpt is not None
+    assert chatgpt.state is CandidateState.INCAPABLE
     assert "context" in chatgpt.reason
 
 
@@ -101,7 +110,9 @@ async def test_near_limit_primary_spills_over_but_keeps_reserve(h: Harness) -> N
     h.use("claude_pro", 40)  # 41/45 >= 90% threshold
     response = await h.ask(CODE)
     assert response.provider == "gemini_pro"
-    assert response.route is not None and response.route.spillover and response.route.primary == "claude_pro"
+    assert response.route is not None
+    assert response.route.spillover
+    assert response.route.primary == "claude_pro"
     assert "near limit" in response.route.reason
     pinned = await h.ask(CODE, model="claude-pro")  # explicit pin may use the reserve
     assert pinned.provider == "claude_pro"
@@ -130,7 +141,8 @@ async def test_provider_reported_limit_triggers_cooldown_and_spillover(h: Harnes
     h.mocks["claude_pro"].fail_next(QuotaExhaustedError("Claude AI usage limit reached", reset_at=reset_at))
     first = await h.ask(CODE)
     assert first.provider == "gemini_pro"
-    assert first.route is not None and first.route.attempts[0] == "claude_pro:quota_exhausted"
+    assert first.route is not None
+    assert first.route.attempts[0] == "claude_pro:quota_exhausted"
     second = await h.ask(CODE)  # cooldown: Claude is not even tried
     assert second.provider == "gemini_pro"
     assert h.mocks["claude_pro"].call_count == 1
@@ -143,7 +155,8 @@ async def test_mock_hard_cap_is_learned_from_the_provider(h: Harness) -> None:
     providers = [(await h.ask(CODE)).provider for _ in range(4)]
     assert providers == ["claude_pro", "claude_pro", "gemini_pro", "gemini_pro"]
     status = h.quota.status("claude_pro")
-    assert status.state.value == "cooldown" and status.cooldown_until == pytest.approx(h.clock.now() + 900)
+    assert status.state.value == "cooldown"
+    assert status.cooldown_until == pytest.approx(h.clock.now() + 900)
 
 
 async def test_short_rate_limit_is_retried_on_the_same_provider(h: Harness) -> None:
@@ -151,7 +164,8 @@ async def test_short_rate_limit_is_retried_on_the_same_provider(h: Harness) -> N
     response = await h.ask(CODE)
     assert response.provider == "claude_pro"
     assert 2.0 in h.clock.slept
-    assert response.route is not None and response.route.attempts == ["claude_pro:rate_limited", "claude_pro:ok"]
+    assert response.route is not None
+    assert response.route.attempts == ["claude_pro:rate_limited", "claude_pro:ok"]
 
 
 async def test_long_rate_limit_spills_and_cools_down(h: Harness) -> None:
@@ -169,10 +183,11 @@ async def test_transient_errors_retry_then_spill_and_open_circuit(make: Callable
     assert h.router.breakers["claude_pro"].state is CircuitState.OPEN
     decision = h.router.decide(ChatRequest(messages=[Message.user(CODE)]))
     claude = decision.evaluation("claude_pro")
-    assert claude is not None and claude.state is CandidateState.CIRCUIT_OPEN
+    assert claude is not None
+    assert claude.state is CandidateState.CIRCUIT_OPEN
     h.clock.advance(30)  # half-open: one trial request goes through and closes the circuit
     assert (await h.ask(CODE)).provider == "claude_pro"
-    assert h.router.breakers["claude_pro"].state is CircuitState.CLOSED
+    assert circuit(h, "claude_pro") is CircuitState.CLOSED
 
 
 async def test_invalid_request_everywhere_raises_invalid_request(h: Harness) -> None:
@@ -241,7 +256,17 @@ async def test_model_aliases_and_task_hints(h: Harness) -> None:
 
 
 async def test_concurrent_burst_respects_quota(make: Callable[..., Harness]) -> None:
-    h = make({"providers": {"claude_pro": {"quotas": [{"name": "s", "kind": "session", "window_s": 18000, "limit": 3}], "spillover_threshold": 1.0, "rate_limit": {"max_concurrency": 10}}}})
+    h = make(
+        {
+            "providers": {
+                "claude_pro": {
+                    "quotas": [{"name": "s", "kind": "session", "window_s": 18000, "limit": 3}],
+                    "spillover_threshold": 1.0,
+                    "rate_limit": {"max_concurrency": 10},
+                }
+            }
+        }
+    )
     h.mocks["claude_pro"].latency_s = 0.01
     responses = await asyncio.gather(*(h.ask(CODE) for _ in range(8)))
     providers = [r.provider for r in responses]
@@ -269,7 +294,8 @@ async def test_cross_check_uses_a_different_provider(h: Harness) -> None:
     review = await h.router.cross_check(CODE, answer)
     assert answer.provider == "claude_pro"
     assert review.provider == "chatgpt_free"
-    assert review.route is not None and review.route.task is TaskKind.CROSS_CHECK
+    assert review.route is not None
+    assert review.route.task is TaskKind.CROSS_CHECK
     pinned = await h.router.cross_check(CODE, answer, reviewer="gemini-pro")
     assert pinned.provider == "gemini_pro"
 
@@ -281,8 +307,10 @@ async def test_route_events_describe_spillover(h: Harness) -> None:
         published = events.drain()
     decided = next(e for e in published if e.name == "route.decided")
     completed = next(e for e in published if e.name == "route.completed")
-    assert decided.data["chosen"] == "gemini_pro" and decided.data["spillover"] is True
-    assert completed.data["provider"] == "gemini_pro" and completed.data["primary"] == "claude_pro"
+    assert decided.data["chosen"] == "gemini_pro"
+    assert decided.data["spillover"] is True
+    assert completed.data["provider"] == "gemini_pro"
+    assert completed.data["primary"] == "claude_pro"
 
 
 async def test_disabled_provider_is_skipped(make: Callable[..., Harness]) -> None:
@@ -304,4 +332,5 @@ def test_rules_table_and_provider_info(h: Harness) -> None:
     assert table["research"][0] == "gemini_pro"
     assert table["brainstorm"][0] == "chatgpt_free"
     info = {p["name"]: p for p in h.router.provider_info()}
-    assert info["chatgpt_free"]["role"] == "secondary" and info["claude_pro"]["transport"] == "mock"
+    assert info["chatgpt_free"]["role"] == "secondary"
+    assert info["claude_pro"]["transport"] == "mock"

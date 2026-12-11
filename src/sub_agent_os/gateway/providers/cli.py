@@ -98,9 +98,7 @@ class CliProvider(BaseProvider):
                 text, usage_source = candidate, obj
                 break
         if text is None:
-            raise ProviderResponseError(
-                f"CLI output has no text at {output.text_path!r}", provider=self.name
-            )
+            raise ProviderResponseError(f"CLI output has no text at {output.text_path!r}", provider=self.name)
         usage: Usage | None = None
         in_tokens = dig(usage_source, output.input_tokens_path)
         out_tokens = dig(usage_source, output.output_tokens_path)
@@ -135,9 +133,7 @@ class CliProvider(BaseProvider):
             raise ProviderUnavailableError(f"cannot start {argv[0]!r}: {exc}", provider=self.name) from exc
         stdin = prompt.encode() if self.settings.prompt_mode == "stdin" else b""
         try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                process.communicate(stdin), timeout=self.settings.timeout_s
-            )
+            stdout_b, stderr_b = await asyncio.wait_for(process.communicate(stdin), timeout=self.settings.timeout_s)
         except TimeoutError as exc:
             with contextlib.suppress(ProcessLookupError):
                 process.kill()

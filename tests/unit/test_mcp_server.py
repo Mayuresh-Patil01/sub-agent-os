@@ -41,12 +41,15 @@ def rpc(method: str, params: dict[str, Any] | None = None, msg_id: int | None = 
 
 
 async def test_initialize_negotiates_protocol_version(server: McpServer) -> None:
-    reply = await server.handle_message(rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t"}}))
+    reply = await server.handle_message(
+        rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t"}})
+    )
     assert isinstance(reply, dict)
     assert reply["result"]["protocolVersion"] == "2025-03-26"
     assert reply["result"]["capabilities"] == {"tools": {"listChanged": False}}
     unknown = await server.handle_message(rpc("initialize", {"protocolVersion": "1999-01-01"}))
-    assert isinstance(unknown, dict) and unknown["result"]["protocolVersion"] == LATEST_PROTOCOL_VERSION
+    assert isinstance(unknown, dict)
+    assert unknown["result"]["protocolVersion"] == LATEST_PROTOCOL_VERSION
 
 
 async def test_tools_list_and_call(server: McpServer) -> None:
@@ -54,33 +57,46 @@ async def test_tools_list_and_call(server: McpServer) -> None:
     assert isinstance(listed, dict)
     names = {tool["name"] for tool in listed["result"]["tools"]}
     assert {"fs_write", "shell_run"} <= names
-    written = await server.handle_message(rpc("tools/call", {"name": "fs_write", "arguments": {"path": "a.md", "content": "# hi"}}))
-    assert isinstance(written, dict) and written["result"]["isError"] is False
+    written = await server.handle_message(
+        rpc("tools/call", {"name": "fs_write", "arguments": {"path": "a.md", "content": "# hi"}})
+    )
+    assert isinstance(written, dict)
+    assert written["result"]["isError"] is False
     assert written["result"]["structuredContent"]["bytes"] == 4
 
 
 async def test_protocol_errors(server: McpServer) -> None:
     unknown_tool = await server.handle_message(rpc("tools/call", {"name": "nope", "arguments": {}}))
-    assert isinstance(unknown_tool, dict) and unknown_tool["error"]["code"] == INVALID_PARAMS
+    assert isinstance(unknown_tool, dict)
+    assert unknown_tool["error"]["code"] == INVALID_PARAMS
     bad_args = await server.handle_message(rpc("tools/call", {"name": "fs_read", "arguments": {}}))
-    assert isinstance(bad_args, dict) and bad_args["error"]["code"] == INVALID_PARAMS
+    assert isinstance(bad_args, dict)
+    assert bad_args["error"]["code"] == INVALID_PARAMS
     missing = await server.handle_message(rpc("resources/subscribe", {}))
-    assert isinstance(missing, dict) and missing["error"]["code"] == METHOD_NOT_FOUND
+    assert isinstance(missing, dict)
+    assert missing["error"]["code"] == METHOD_NOT_FOUND
     invalid = await server.handle_message({"jsonrpc": "1.0", "id": 3, "method": "ping"})
-    assert isinstance(invalid, dict) and invalid["error"]["code"] == INVALID_REQUEST
+    assert isinstance(invalid, dict)
+    assert invalid["error"]["code"] == INVALID_REQUEST
     assert await server.handle_message(rpc("notifications/initialized", msg_id=None)) is None
     assert await server.handle_message(rpc("ping")) == {"jsonrpc": "2.0", "id": 1, "result": {}}
 
 
 async def test_batches(server: McpServer) -> None:
-    replies = await server.handle_message([rpc("ping", msg_id=1), rpc("notifications/initialized", msg_id=None), rpc("ping", msg_id=2)])
-    assert isinstance(replies, list) and [r["id"] for r in replies] == [1, 2]
+    replies = await server.handle_message(
+        [rpc("ping", msg_id=1), rpc("notifications/initialized", msg_id=None), rpc("ping", msg_id=2)]
+    )
+    assert isinstance(replies, list)
+    assert [r["id"] for r in replies] == [1, 2]
 
 
 async def test_external_action_without_elicitation_support_is_denied(server: McpServer) -> None:
     await server.handle_message(rpc("initialize", {"capabilities": {}}))
-    reply = await server.handle_message(rpc("tools/call", {"name": "shell_run", "arguments": {"command": "curl https://example.com"}}))
-    assert isinstance(reply, dict) and reply["result"]["isError"] is True
+    reply = await server.handle_message(
+        rpc("tools/call", {"name": "shell_run", "arguments": {"command": "curl https://example.com"}})
+    )
+    assert isinstance(reply, dict)
+    assert reply["result"]["isError"] is True
     assert "elicitation" in reply["result"]["content"][0]["text"]
 
 
@@ -92,7 +108,11 @@ async def test_stdio_transport_with_elicitation_round_trip(server: McpServer) ->
         message = json.loads(data)
         written.append(message)
         if message.get("method") == "elicitation/create":  # play the client: approve
-            reply = {"jsonrpc": "2.0", "id": message["id"], "result": {"action": "accept", "content": {"approve": True}}}
+            reply = {
+                "jsonrpc": "2.0",
+                "id": message["id"],
+                "result": {"action": "accept", "content": {"approve": True}},
+            }
             reader.feed_data(json.dumps(reply).encode() + b"\n")
 
     serving = asyncio.create_task(server.serve(reader, write))

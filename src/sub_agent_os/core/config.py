@@ -65,9 +65,7 @@ class QuotaWindowConfig(_Strict):
             try:
                 ZoneInfo(self.reset_timezone)
             except (ZoneInfoNotFoundError, ValueError) as exc:
-                raise ValueError(
-                    f"unknown timezone {self.reset_timezone!r} (install 'tzdata' if missing)"
-                ) from exc
+                raise ValueError(f"unknown timezone {self.reset_timezone!r} (install 'tzdata' if missing)") from exc
         return self
 
     @property
@@ -161,11 +159,7 @@ class WebUIAdapterConfig(_Strict):
 
 
 AdapterConfig = Annotated[
-    MockAdapterConfig
-    | CliAdapterConfig
-    | AnthropicApiAdapterConfig
-    | OpenAIApiAdapterConfig
-    | WebUIAdapterConfig,
+    MockAdapterConfig | CliAdapterConfig | AnthropicApiAdapterConfig | OpenAIApiAdapterConfig | WebUIAdapterConfig,
     Field(discriminator="kind"),
 ]
 
@@ -238,9 +232,32 @@ _R, _W, _X = ActionLevel.READ_ONLY, ActionLevel.LOCAL_WRITE, ActionLevel.EXTERNA
 # default to EXTERNAL_ACTION. Known exec-escape flags are refused in ``DEFAULT_SHELL_DENIED_ARGS``.
 DEFAULT_SHELL_ALLOW: dict[str, ActionLevel] = {
     **dict.fromkeys(
-        ["ls", "cat", "head", "tail", "wc", "grep", "find", "echo", "pwd", "date", "sort",
-         "uniq", "diff", "stat", "du", "file", "true", "false", "basename", "dirname",
-         "realpath", "printf", "jq", "tree"],
+        [
+            "ls",
+            "cat",
+            "head",
+            "tail",
+            "wc",
+            "grep",
+            "find",
+            "echo",
+            "pwd",
+            "date",
+            "sort",
+            "uniq",
+            "diff",
+            "stat",
+            "du",
+            "file",
+            "true",
+            "false",
+            "basename",
+            "dirname",
+            "realpath",
+            "printf",
+            "jq",
+            "tree",
+        ],
         _R,
     ),
     **dict.fromkeys(["mkdir", "touch", "cp", "mv", "sleep"], _W),
@@ -255,8 +272,7 @@ DEFAULT_SHELL_SUBCOMMANDS: dict[str, dict[str, ActionLevel]] = {
             _R,
         ),
         **dict.fromkeys(
-            ["add", "commit", "checkout", "switch", "init", "stash", "restore", "merge",
-             "rebase", "reset", "rm", "mv"],
+            ["add", "commit", "checkout", "switch", "init", "stash", "restore", "merge", "rebase", "reset", "rm", "mv"],
             _W,
         ),
         # Anything else (push, fetch, clone, config, aliases that can run shell code) is external.

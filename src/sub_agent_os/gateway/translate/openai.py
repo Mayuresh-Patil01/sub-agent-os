@@ -109,9 +109,7 @@ def _user_parts(content: Any, where: str) -> list[ContentPart]:
             file = require_dict(item.get("file"), f"{at}.file")
             file_data = file.get("file_data")
             if not isinstance(file_data, str):
-                raise TranslationError(
-                    f"{at}.file.file_data must be a base64 data URL (file_id is not supported)"
-                )
+                raise TranslationError(f"{at}.file.file_data must be a base64 data URL (file_id is not supported)")
             parsed = parse_data_url(file_data)
             if parsed is None:
                 raise TranslationError(f"{at}.file.file_data must be a base64 data URL")
@@ -127,9 +125,7 @@ def _user_parts(content: Any, where: str) -> list[ContentPart]:
         elif kind == "input_audio":
             audio = require_dict(item.get("input_audio"), f"{at}.input_audio")
             parts.append(
-                DocumentPart(
-                    media_type=f"audio/{audio.get('format', 'wav')}", data=str(audio.get("data", ""))
-                )
+                DocumentPart(media_type=f"audio/{audio.get('format', 'wav')}", data=str(audio.get("data", "")))
             )
         else:
             raise TranslationError(f"unsupported content part type {kind!r} at {at}")
@@ -376,9 +372,7 @@ def render_response(resp: ChatResponse) -> dict[str, Any]:
     }
 
 
-def stream_response(
-    resp: ChatResponse, *, include_usage: bool = False, chunk_size: int = 48
-) -> Iterator[str]:
+def stream_response(resp: ChatResponse, *, include_usage: bool = False, chunk_size: int = 48) -> Iterator[str]:
     base: dict[str, Any] = {
         "id": f"chatcmpl-{resp.id}",
         "object": "chat.completion.chunk",
@@ -407,9 +401,7 @@ def stream_response(
                 ]
             }
         )
-        yield chunk(
-            {"tool_calls": [{"index": index, "function": {"arguments": json.dumps(call.arguments)}}]}
-        )
+        yield chunk({"tool_calls": [{"index": index, "function": {"arguments": json.dumps(call.arguments)}}]})
     yield chunk({}, _FINISH_OUT[resp.finish_reason])
     if include_usage:
         yield sse({**base, "choices": [], "usage": _usage(resp)})

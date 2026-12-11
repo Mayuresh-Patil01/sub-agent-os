@@ -263,7 +263,9 @@ class DagExecutor:
             status=status,
             duration_ms=round((finished - started) * 1000, 1),
         )
-        return DagRunResult(run_id=run, name=name, status=status, nodes=results, started_at=started, finished_at=finished)
+        return DagRunResult(
+            run_id=run, name=name, status=status, nodes=results, started_at=started, finished_at=finished
+        )
 
     def _skip(self, run_id: str, result: NodeResult, reason: str) -> None:
         result.status = NodeStatus.SKIPPED

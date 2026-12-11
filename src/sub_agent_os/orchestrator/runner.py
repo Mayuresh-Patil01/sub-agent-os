@@ -96,7 +96,12 @@ def check_json_shape(value: Any, schema: Mapping[str, Any]) -> list[str]:
                 problems.append(f"missing required key {key!r}")
         for key, sub in (schema.get("properties") or {}).items():
             kind = sub.get("type") if isinstance(sub, dict) else None
-            if key in value and isinstance(kind, str) and kind in _JSON_TYPES and not isinstance(value[key], _JSON_TYPES[kind]):
+            if (
+                key in value
+                and isinstance(kind, str)
+                and kind in _JSON_TYPES
+                and not isinstance(value[key], _JSON_TYPES[kind])
+            ):
                 problems.append(f"{key!r} should be {kind}")
     return problems
 
@@ -242,7 +247,11 @@ class RecipeRunner:
         }
         if response.route is not None:
             detail.update(
-                {"task": response.route.task.value, "spillover": response.route.spillover, "route": response.route.reason}
+                {
+                    "task": response.route.task.value,
+                    "spillover": response.route.spillover,
+                    "route": response.route.reason,
+                }
             )
         return detail
 
@@ -285,7 +294,9 @@ class RecipeRunner:
         target = results[step.target]
         if target.status is not NodeStatus.SUCCEEDED:
             raise StepFailedError(f"cannot cross-check {step.target}: it did not succeed")
-        question = self._templates.render(step.question, context) if step.question else f"(output of step {step.target})"
+        question = (
+            self._templates.render(step.question, context) if step.question else f"(output of step {step.target})"
+        )
         answer_text = target.output if isinstance(target.output, str) else repr(target.output)
         authored = ChatResponse(
             provider=target.provider or "unknown", model="recipe", content=[TextPart(text=answer_text)]

@@ -129,7 +129,8 @@ class McpStdioClient:
         await self._write(reply)
 
     async def _read_loop(self) -> None:
-        assert self._process is not None and self._process.stdout is not None
+        assert self._process is not None
+        assert self._process.stdout is not None
         stdout = self._process.stdout
         try:
             while line := await stdout.readline():
@@ -150,9 +151,7 @@ class McpStdioClient:
                         continue
                     if "error" in message:
                         error = message["error"] if isinstance(message["error"], dict) else {}
-                        future.set_exception(
-                            McpClientError(str(error.get("message", "error")), code=error.get("code"))
-                        )
+                        future.set_exception(McpClientError(str(error.get("message", "error")), code=error.get("code")))
                     else:
                         result = message.get("result")
                         future.set_result(result if isinstance(result, dict) else {})
@@ -228,6 +227,7 @@ async def import_remote_tools(
 
         def summarize(args: dict[str, Any], _name: str = local_name) -> str:
             return f"{_name}({json.dumps(args)[:200]})"
+
         registry.register(
             ToolDefinition(
                 name=local_name,

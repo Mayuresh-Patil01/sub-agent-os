@@ -173,7 +173,10 @@ class MockProvider(BaseProvider):
         if self.persona == "claude":
             return f"Claude AI usage limit reached|{int(reset_at)}"
         if self.persona == "gemini":
-            return "Quota exceeded for quota metric 'Gemini Pro Requests' and limit 'Requests per day' (RESOURCE_EXHAUSTED)"
+            return (
+                "Quota exceeded for quota metric 'Gemini Pro Requests' and limit 'Requests per day' "
+                "(RESOURCE_EXHAUSTED)"
+            )
         if self.persona == "chatgpt":
             return "You've reached your message limit. Try again in 5 hours."
         return "usage limit reached"
@@ -192,9 +195,7 @@ class MockProvider(BaseProvider):
             return self._response(request, [TextPart(text=json.dumps(item))], FinishReason.STOP)
         return self._response(request, [TextPart(text=item)], FinishReason.STOP)
 
-    def _response(
-        self, request: ChatRequest, content: list[OutputPart], finish: FinishReason
-    ) -> ChatResponse:
+    def _response(self, request: ChatRequest, content: list[OutputPart], finish: FinishReason) -> ChatResponse:
         output_text = "".join(p.text if isinstance(p, TextPart) else json.dumps(p.arguments) for p in content)
         return ChatResponse(
             provider=self.name,

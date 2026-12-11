@@ -49,9 +49,7 @@ def route_headers(response: ChatResponse) -> dict[str, str]:
     return headers
 
 
-def error_response(
-    flavor: Flavor, status: int, message: str, *, headers: dict[str, str] | None = None
-) -> JSONResponse:
+def error_response(flavor: Flavor, status: int, message: str, *, headers: dict[str, str] | None = None) -> JSONResponse:
     openai_types = {400: "invalid_request_error", 401: "authentication_error", 429: "rate_limit_error"}
     anthropic_types = {
         400: "invalid_request_error",

@@ -143,9 +143,7 @@ class LLMPlanner:
             f"{warning}\nCurrent page:\n{page}\n\nDecide the single next action."
         )
 
-    async def next_action(
-        self, goal: str, snapshot: PageSnapshot, history: Sequence[ActionResult]
-    ) -> PlannerDecision:
+    async def next_action(self, goal: str, snapshot: PageSnapshot, history: Sequence[ActionResult]) -> PlannerDecision:
         prompt = self.build_prompt(goal, snapshot, history)
         self.last_prompt = prompt
         messages = [Message.user(prompt)]
@@ -207,9 +205,7 @@ class ScriptedPlanner:
         self._final_result = final_result
         self.calls = 0  # never calls an LLM
 
-    async def next_action(
-        self, goal: str, snapshot: PageSnapshot, history: Sequence[ActionResult]
-    ) -> PlannerDecision:
+    async def next_action(self, goal: str, snapshot: PageSnapshot, history: Sequence[ActionResult]) -> PlannerDecision:
         if self._index >= len(self._steps):
             return PlannerDecision(action=DoneAction(result=self._final_result), thought="script complete")
         step = self._steps[self._index]

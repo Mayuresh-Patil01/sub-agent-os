@@ -126,12 +126,9 @@ class TierAwareRouter:
         self._clock: Clock = clock or SystemClock()
         self._bus = bus
         self._classifier = classifier or TaskClassifier(settings.routing)
-        self.breakers = {
-            name: CircuitBreaker(settings.circuit, self._clock) for name in settings.providers
-        }
+        self.breakers = {name: CircuitBreaker(settings.circuit, self._clock) for name in settings.providers}
         self.limiters = {
-            name: ProviderRateLimiter(config.rate_limit, self._clock)
-            for name, config in settings.providers.items()
+            name: ProviderRateLimiter(config.rate_limit, self._clock) for name, config in settings.providers.items()
         }
         self._aliases: dict[str, str] = {}
         for name, config in settings.providers.items():
@@ -217,9 +214,7 @@ class TierAwareRouter:
         if name in exclude:
             return CandidateEvaluation(provider=name, rank=rank, state=CandidateState.EXCLUDED, reason="excluded")
         if not config.enabled or name not in self._providers:
-            return CandidateEvaluation(
-                provider=name, rank=rank, state=CandidateState.DISABLED, reason="disabled"
-            )
+            return CandidateEvaluation(provider=name, rank=rank, state=CandidateState.DISABLED, reason="disabled")
         missing = classification.requires - config.capability_set
         if missing:
             return CandidateEvaluation(
@@ -349,7 +344,9 @@ class TierAwareRouter:
             response.route = RouteInfo(
                 task=decision.task,
                 provider=provider,
-                reason=decision.reason if provider == decision.chosen else self._spill_reason(decision, provider, attempts),
+                reason=decision.reason
+                if provider == decision.chosen
+                else self._spill_reason(decision, provider, attempts),
                 primary=decision.primary,
                 spillover=provider != decision.primary,
                 attempts=[f"{a.provider}:{a.outcome}" for a in attempts],
@@ -381,8 +378,7 @@ class TierAwareRouter:
         if attempts and all(a.outcome in ("quota", "quota_exhausted", "rate_limited") for a in attempts):
             retry = self.decide(request, exclude=exclude).retry_at
             raise NoRouteError(
-                "every candidate is out of quota: "
-                + "; ".join(f"{a.provider}: {a.detail}" for a in attempts),
+                "every candidate is out of quota: " + "; ".join(f"{a.provider}: {a.detail}" for a in attempts),
                 retry_at=retry,
             )
         raise AllProvidersFailedError(
@@ -424,15 +420,15 @@ class TierAwareRouter:
                 breaker.record_success()
                 settled = True
                 attempts.append(
-                    AttemptRecord(
-                        provider=name, outcome="ok", latency_ms=(self._clock.monotonic() - started) * 1000
-                    )
+                    AttemptRecord(provider=name, outcome="ok", latency_ms=(self._clock.monotonic() - started) * 1000)
                 )
                 return response
             except QuotaExhaustedError as exc:
                 until = self._quota.mark_exhausted(name, until=exc.reset_at, reason=str(exc)[:200])
                 attempts.append(
-                    AttemptRecord(provider=name, outcome="quota_exhausted", detail=f"{exc} (cooldown until {until:.0f})")
+                    AttemptRecord(
+                        provider=name, outcome="quota_exhausted", detail=f"{exc} (cooldown until {until:.0f})"
+                    )
                 )
                 self._publish_attempt(decision, attempts[-1])
                 return None
@@ -477,9 +473,7 @@ class TierAwareRouter:
                     breaker.release_trial()
         return None
 
-    async def cross_check(
-        self, question: str, answer: ChatResponse, *, reviewer: str | None = None
-    ) -> ChatResponse:
+    async def cross_check(self, question: str, answer: ChatResponse, *, reviewer: str | None = None) -> ChatResponse:
         """Ask a *different* provider (ChatGPT Free by default rules) for a second opinion."""
         prompt = (
             "Cross-check the answer below. Point out factual or logical errors, risky assumptions "

@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import difflib
 import logging
 import time
@@ -343,10 +344,8 @@ class BrowserAgent:
 
     async def _settle(self, page: Page) -> None:
         await page.wait_for_timeout(50)
-        try:
+        with contextlib.suppress(PlaywrightError):
             await page.wait_for_load_state("domcontentloaded", timeout=self.config.default_timeout_ms)
-        except PlaywrightError:
-            pass
 
     async def _perform(self, page: Page, action: BrowserAction) -> str | None:
         timeout = self.config.default_timeout_ms

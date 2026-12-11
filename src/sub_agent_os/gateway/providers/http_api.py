@@ -157,9 +157,7 @@ class AnthropicApiProvider(HttpProvider):
         }
         url = settings.base_url.rstrip("/") + "/v1/messages"
         data, latency_ms = await self.post_json(url, body, headers, settings.timeout_s)
-        return anthropic_wire.from_upstream_body(
-            data, provider=self.name, model=settings.model, latency_ms=latency_ms
-        )
+        return anthropic_wire.from_upstream_body(data, provider=self.name, model=settings.model, latency_ms=latency_ms)
 
 
 class OpenAIApiProvider(HttpProvider):

@@ -64,9 +64,7 @@ async def runtime_factory(tmp_path: Path) -> AsyncIterator[RuntimeFactory]:
         hook: ConfirmationHook | None = None,
         **kwargs: Any,
     ) -> Runtime:
-        runtime = Runtime(
-            make_settings(tmp_path, overrides), clock=clock, confirmation_hook=hook, **kwargs
-        )
+        runtime = Runtime(make_settings(tmp_path, overrides), clock=clock, confirmation_hook=hook, **kwargs)
         created.append(runtime)
         return runtime
 

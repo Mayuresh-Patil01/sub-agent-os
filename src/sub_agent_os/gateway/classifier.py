@@ -120,9 +120,7 @@ class TaskClassifier:
         media = requires & {Capability.VISION, Capability.DOCUMENTS, Capability.VIDEO, Capability.AUDIO}
         if media:
             names = ", ".join(sorted(m.value for m in media))
-            return Classification(
-                TaskKind.MULTIMODAL, 0.95, (f"attachments need: {names}",), est_tokens, requires
-            )
+            return Classification(TaskKind.MULTIMODAL, 0.95, (f"attachments need: {names}",), est_tokens, requires)
         if est_tokens >= self._routing.long_context_threshold_tokens:
             return Classification(
                 TaskKind.LONG_CONTEXT,
@@ -133,9 +131,7 @@ class TaskClassifier:
             )
         if Capability.TOOLS in requires:
             names = ", ".join(t.name for t in request.tools[:5])
-            return Classification(
-                TaskKind.TOOL_CALLING, 0.9, (f"tools offered: {names}",), est_tokens, requires
-            )
+            return Classification(TaskKind.TOOL_CALLING, 0.9, (f"tools offered: {names}",), est_tokens, requires)
         if request.response_format is not None and request.response_format.wants_json:
             return Classification(
                 TaskKind.STRUCTURED_OUTPUT,

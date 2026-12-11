@@ -22,8 +22,15 @@ from tests.conftest import RuntimeFactory, mock
 RECIPES = Path(__file__).parents[2] / "recipes"
 
 
-def node(node_id: str, needs: tuple[str, ...] = (), *, fail: bool = False, delay: float = 0.0,
-         log: list[str] | None = None, **kwargs: Any) -> NodeSpec:
+def node(
+    node_id: str,
+    needs: tuple[str, ...] = (),
+    *,
+    fail: bool = False,
+    delay: float = 0.0,
+    log: list[str] | None = None,
+    **kwargs: Any,
+) -> NodeSpec:
     async def run(results: Mapping[str, NodeResult]) -> NodeOutcome:
         if log is not None:
             log.append(f"start:{node_id}")
@@ -55,7 +62,8 @@ async def test_dag_failure_skips_dependents_and_fail_fast_stops_the_rest() -> No
         "t", [node("a", fail=True), node("b", ("a",)), node("c")], fail_fast=True
     )
     assert result.status == "failed"
-    assert result.nodes["a"].status is NodeStatus.FAILED and "a broke" in (result.nodes["a"].error or "")
+    assert result.nodes["a"].status is NodeStatus.FAILED
+    assert "a broke" in (result.nodes["a"].error or "")
     assert result.nodes["b"].status is NodeStatus.SKIPPED
     assert result.nodes["c"].status in (NodeStatus.SKIPPED, NodeStatus.SUCCEEDED)
 
@@ -119,7 +127,7 @@ def test_yaml_and_json_recipes_parse_identically() -> None:
         ('{id: x, kind: llm, prompt: "{{ unclosed"}', "syntax error"),
         ('{id: x, kind: teleport, prompt: "hi"}', "kind"),
         ('{id: "bad-id", kind: llm, prompt: "hi"}', "id"),
-        ('{id: x, kind: cross_check, target: research}', "must be listed in needs"),
+        ("{id: x, kind: cross_check, target: research}", "must be listed in needs"),
         ('{id: x, kind: llm, prompt: "hi", surprise: 1}', "surprise"),
     ],
 )
@@ -140,7 +148,9 @@ def test_recipe_parse_errors_and_inputs() -> None:
         resolve_inputs(recipe, {"colour": "red"})
     with pytest.raises(RecipeValidationError, match="integer"):
         resolve_inputs(recipe, {"depth": "deep"})
-    required = parse_recipe("name: r\ninputs: {who: {type: string}}\nsteps: [{id: a, kind: llm, prompt: '{{ inputs.who }}'}]")
+    required = parse_recipe(
+        "name: r\ninputs: {who: {type: string}}\nsteps: [{id: a, kind: llm, prompt: '{{ inputs.who }}'}]"
+    )
     with pytest.raises(RecipeValidationError, match="missing required"):
         resolve_inputs(required, {})
 
@@ -163,7 +173,10 @@ def test_template_engine_is_sandboxed_and_strict() -> None:
     with pytest.raises(RecipeError):  # sandbox blocks attribute escapes
         engine.render("{{ ''.__class__.__mro__ }}", {})
     assert engine.references("{{ steps.a.output }} {{ steps['b'].x }} {{ inputs.c }}") == {
-        ("steps", "a"), ("steps", "b"), ("inputs", "c")}
+        ("steps", "a"),
+        ("steps", "b"),
+        ("inputs", "c"),
+    }
 
 
 def test_check_json_shape() -> None:
@@ -215,12 +228,14 @@ async def test_recipe_routes_each_step_to_the_right_provider(runtime_factory: Ru
         "review": "chatgpt_free",
         "save": "local",
     }
-    assert isinstance(result.steps["plan"].output, dict) and "steps" in result.steps["plan"].output
+    assert isinstance(result.steps["plan"].output, dict)
+    assert "steps" in result.steps["plan"].output
     assert result.outputs["reviewer"] == "chatgpt_free"
     saved = runtime.desktop.workspace.root / "out" / "rate_limiting.md"
     assert saved.read_text().startswith("Here is a focused implementation")
     dag_events = [e.name for e in runtime.bus.history([EventKind.DAG])]
-    assert dag_events[0] == "dag.run_started" and dag_events[-1] == "dag.run_finished"
+    assert dag_events[0] == "dag.run_started"
+    assert dag_events[-1] == "dag.run_finished"
 
 
 async def test_recipe_retry_on_error_and_condition(runtime_factory: RuntimeFactory) -> None:
@@ -242,25 +257,36 @@ steps:
     claude.enqueue("flaky ok")
     claude.fail_next(ProviderUnavailableError("down", retryable=False), times=2)  # both attempts of `optional`
     result = await runtime.recipes.run(recipe)
-    assert result.steps["flaky"].detail["attempts"] == 2 and result.steps["flaky"].output == "flaky ok"
+    assert result.steps["flaky"].detail["attempts"] == 2
+    assert result.steps["flaky"].output == "flaky ok"
     assert result.steps["optional"].status is NodeStatus.FAILED
     assert result.steps["gated"].status is NodeStatus.SKIPPED
-    assert result.steps["tail"].status is NodeStatus.SUCCEEDED and result.ok
+    assert result.steps["tail"].status is NodeStatus.SUCCEEDED
+    assert result.ok
 
 
 async def test_recipe_failure_propagates(runtime_factory: RuntimeFactory) -> None:
     runtime = runtime_factory()
-    recipe = parse_recipe("name: f\nsteps:\n  - {id: t, kind: tool, tool: fs_read, args: {path: missing.txt}}\n  - {id: after, kind: llm, needs: [t], prompt: x}")
+    recipe = parse_recipe(
+        "name: f\nsteps:\n"
+        "  - {id: t, kind: tool, tool: fs_read, args: {path: missing.txt}}\n"
+        "  - {id: after, kind: llm, needs: [t], prompt: x}"
+    )
     result = await runtime.recipes.run(recipe)
     assert not result.ok
-    assert result.steps["t"].status is NodeStatus.FAILED and "not a file" in (result.steps["t"].error or "")
+    assert result.steps["t"].status is NodeStatus.FAILED
+    assert "not a file" in (result.steps["t"].error or "")
     assert result.steps["after"].status is NodeStatus.SKIPPED
 
 
 async def test_recipe_json_output_must_match_schema(runtime_factory: RuntimeFactory) -> None:
     runtime = runtime_factory()
     mock(runtime, "claude_pro").enqueue('{"wrong": true}')
-    recipe = parse_recipe("name: j\nsteps:\n  - {id: s, kind: llm, provider: claude, output: json, json_schema: {type: object, required: [steps]}, prompt: x}")
+    recipe = parse_recipe(
+        "name: j\nsteps:\n"
+        "  - {id: s, kind: llm, provider: claude, output: json, prompt: x,\n"
+        "     json_schema: {type: object, required: [steps]}}"
+    )
     result = await runtime.recipes.run(recipe)
     assert "does not match its schema" in (result.steps["s"].error or "")
 
@@ -278,7 +304,11 @@ async def test_browser_and_workflow_steps_need_a_backend(runtime_factory: Runtim
 
     runtime = runtime_factory()
     bare = RecipeRunner(router=runtime.router)
-    recipe = parse_recipe("name: b\nsteps:\n  - {id: web, kind: browser, goal: 'log in as {{ user }}', params: {user: bob}}\n  - {id: wf, kind: workflow, workflow: x}")
+    recipe = parse_recipe(
+        "name: b\nsteps:\n"
+        "  - {id: web, kind: browser, goal: 'log in as {{ user }}', params: {user: bob}}\n"
+        "  - {id: wf, kind: workflow, workflow: x}"
+    )
     result = await bare.run(recipe)
     assert "no browser" in (result.steps["web"].error or "")
     assert result.steps["wf"].status is NodeStatus.SKIPPED or "no workflow" in (result.steps["wf"].error or "")
@@ -308,7 +338,9 @@ async def test_delegation_rejects_invalid_plan(runtime_factory: RuntimeFactory) 
 async def test_model_written_template_syntax_is_inert(runtime_factory: RuntimeFactory) -> None:
     runtime = runtime_factory()
     mock(runtime, "claude_pro").enqueue(
-        json.dumps({"subtasks": [{"id": "a", "task": "coding", "prompt": "{{ ''.__class__ }} {% for x in range(9) %}"}]})
+        json.dumps(
+            {"subtasks": [{"id": "a", "task": "coding", "prompt": "{{ ''.__class__ }} {% for x in range(9) %}"}]}
+        )
     )
     plan = await runtime.delegator.plan("x")
     result = await runtime.recipes.run(runtime.delegator.to_recipe("x", plan))

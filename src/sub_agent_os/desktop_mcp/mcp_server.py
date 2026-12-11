@@ -118,9 +118,7 @@ class McpServer:
     async def _dispatch(self, method: str, params: dict[str, Any], *, notification: bool) -> Any:
         if method == "initialize":
             requested = params.get("protocolVersion")
-            self.protocol_version = (
-                requested if requested in SUPPORTED_PROTOCOL_VERSIONS else LATEST_PROTOCOL_VERSION
-            )
+            self.protocol_version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else LATEST_PROTOCOL_VERSION
             capabilities = params.get("capabilities")
             self.client_capabilities = capabilities if isinstance(capabilities, dict) else {}
             client_info = params.get("clientInfo")

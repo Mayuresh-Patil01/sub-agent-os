@@ -70,8 +70,11 @@ def test_long_context_threshold() -> None:
 def test_explicit_hints_override_everything() -> None:
     request = ChatRequest(messages=[Message.user("brainstorm names")], task_hint=TaskKind.CODING)
     result = CLASSIFIER.classify(request)
-    assert result.task is TaskKind.CODING and result.confidence == 1.0
-    assert CLASSIFIER.classify(ChatRequest(messages=[Message.user("x")]), hint=TaskKind.RESEARCH).task is TaskKind.RESEARCH
+    assert result.task is TaskKind.CODING
+    assert result.confidence == 1.0
+    assert (
+        CLASSIFIER.classify(ChatRequest(messages=[Message.user("x")]), hint=TaskKind.RESEARCH).task is TaskKind.RESEARCH
+    )
 
 
 def test_tool_choice_none_does_not_require_tools() -> None:

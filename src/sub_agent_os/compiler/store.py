@@ -312,7 +312,8 @@ class CachedRunResult(BaseModel):
     goal: str
     source: Literal["cache", "agent"]
     success: bool
-    result: str | None = None
+    result: str | None = None  # last extracted value (identical for agent runs and replays)
+    summary: str | None = None  # the planner's own closing text (agent runs only)
     outputs: dict[str, str] = Field(default_factory=dict)
     workflow: str | None = None
     compiled: bool = False
@@ -363,7 +364,10 @@ class CachedTaskExecutor:
         if cached is not None:
             agent = await self._agent_factory()
             page = await agent.session.page()
-            replay = await self.runner.run_in_page(cached, page, {**values, **secret_values}, call_tool=self._call_tool)
+            replay_params = {**values, **secret_values}
+            if start_url:
+                replay_params["start_url"] = start_url
+            replay = await self.runner.run_in_page(cached, page, replay_params, call_tool=self._call_tool)
             agent.session.remember(page.url)
             self.store.record_run(cached.name, ok=replay.ok)
             if replay.ok:
@@ -407,11 +411,13 @@ class CachedTaskExecutor:
             saved = self.store.save(trace, script)
             compiled = True
             self._publish("workflow.compiled", workflow=saved.name, steps=saved.steps, llm_calls=run.llm_calls)
+        last_output = next(reversed(run.outputs.values()), None) if run.outputs else None
         return CachedRunResult(
             goal=goal,
             source="agent",
             success=run.success,
-            result=run.result,
+            result=last_output if last_output is not None else run.result,
+            summary=run.result,
             outputs=run.outputs,
             workflow=workflow_name if compiled else None,
             compiled=compiled,

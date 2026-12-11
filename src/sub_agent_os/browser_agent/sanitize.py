@@ -40,14 +40,32 @@ _CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 # 1:1 confusable folding (Cyrillic/Greek look-alikes -> ASCII); offsets stay aligned.
 _CONFUSABLE_PAIRS: dict[str, tuple[int, ...]] = {
-    "a": (0x0430, 0x03B1,),
-    "e": (0x0435, 0x03B5,),
-    "o": (0x043E, 0x03BF,),
-    "p": (0x0440, 0x03C1,),
+    "a": (
+        0x0430,
+        0x03B1,
+    ),
+    "e": (
+        0x0435,
+        0x03B5,
+    ),
+    "o": (
+        0x043E,
+        0x03BF,
+    ),
+    "p": (
+        0x0440,
+        0x03C1,
+    ),
     "c": (0x0441,),
     "y": (0x0443,),
-    "x": (0x0445, 0x03C7,),
-    "i": (0x0456, 0x03B9,),
+    "x": (
+        0x0445,
+        0x03C7,
+    ),
+    "i": (
+        0x0456,
+        0x03B9,
+    ),
     "j": (0x0458,),
     "s": (0x0455,),
     "d": (0x0501,),
@@ -60,18 +78,51 @@ _CONFUSABLE_PAIRS: dict[str, tuple[int, ...]] = {
     "v": (0x03BD,),
     "t": (0x03C4,),
     "u": (0x03C5,),
-    "A": (0x0410, 0x0391,),
-    "B": (0x0412, 0x0392,),
-    "E": (0x0415, 0x0395,),
-    "K": (0x041A, 0x039A,),
-    "M": (0x041C, 0x039C,),
-    "H": (0x041D, 0x0397,),
-    "O": (0x041E, 0x039F,),
-    "P": (0x0420, 0x03A1,),
+    "A": (
+        0x0410,
+        0x0391,
+    ),
+    "B": (
+        0x0412,
+        0x0392,
+    ),
+    "E": (
+        0x0415,
+        0x0395,
+    ),
+    "K": (
+        0x041A,
+        0x039A,
+    ),
+    "M": (
+        0x041C,
+        0x039C,
+    ),
+    "H": (
+        0x041D,
+        0x0397,
+    ),
+    "O": (
+        0x041E,
+        0x039F,
+    ),
+    "P": (
+        0x0420,
+        0x03A1,
+    ),
     "C": (0x0421,),
-    "T": (0x0422, 0x03A4,),
-    "X": (0x0425, 0x03A7,),
-    "I": (0x0406, 0x0399,),
+    "T": (
+        0x0422,
+        0x03A4,
+    ),
+    "X": (
+        0x0425,
+        0x03A7,
+    ),
+    "I": (
+        0x0406,
+        0x0399,
+    ),
     "J": (0x0408,),
     "S": (0x0405,),
     "Z": (0x0396,),
@@ -323,9 +374,7 @@ class PromptInjectionSanitizer:
             blocked = True
         elif mode in ("redact", "block"):
             spans = sorted(
-                (f.start, f.end)
-                for f in findings
-                if f.severity >= self.redact_min_severity and f.end > f.start
+                (f.start, f.end) for f in findings if f.severity >= self.redact_min_severity and f.end > f.start
             )
             merged: list[tuple[int, int]] = []
             for start, end in spans:

@@ -110,9 +110,7 @@ class Delegator:
         depended_on = {dep for task in plan.subtasks for dep in task.depends_on}
         for task in plan.subtasks:
             inputs[f"prompt_{task.id}"] = RecipeInput(default=task.prompt)
-            context = "".join(
-                f"\n\nResult of {dep}:\n{{{{ steps.{dep}.output }}}}" for dep in task.depends_on
-            )
+            context = "".join(f"\n\nResult of {dep}:\n{{{{ steps.{dep}.output }}}}" for dep in task.depends_on)
             steps.append(
                 LLMStep(
                     id=task.id,

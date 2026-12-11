@@ -164,9 +164,7 @@ class ToolRegistry:
         if listener in self._listeners:
             self._listeners.remove(listener)
 
-    async def call(
-        self, name: str, arguments: Mapping[str, Any] | None = None, *, source: str = "mcp"
-    ) -> ToolResult:
+    async def call(self, name: str, arguments: Mapping[str, Any] | None = None, *, source: str = "mcp") -> ToolResult:
         """Validate, authorize and run a tool.
 
         Raises ``ToolNotFoundError`` / ``ToolValidationError`` (protocol errors);

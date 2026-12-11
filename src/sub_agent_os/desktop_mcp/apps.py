@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import shutil
 import subprocess
 from collections.abc import Mapping, Sequence
@@ -44,7 +45,7 @@ class AppLauncher:
         for arg in args.args:
             if "\x00" in arg:
                 raise SandboxViolationError("argument contains a NUL byte")
-            if arg.startswith(("http://", "https://")) or arg.startswith("-"):
+            if arg.startswith(("http://", "https://", "-")):
                 extra.append(arg)
             else:
                 extra.append(str(self.workspace.resolve(arg)))
@@ -52,7 +53,10 @@ class AppLauncher:
 
     async def launch(self, args: LaunchArgs) -> dict[str, Any]:
         argv = self.plan(args)
-        process = subprocess.Popen(
+        # A detached GUI app outlives this call: spawn with Popen (off the event loop) rather
+        # than an asyncio subprocess whose transport would be tied to this loop.
+        process = await asyncio.to_thread(
+            subprocess.Popen,
             argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
