@@ -1,0 +1,165 @@
+# sub-agent-os default configuration.
+#
+# Quota numbers below are conservative ESTIMATES of consumer-plan limits for a
+# Claude Pro + Gemini Pro + ChatGPT Free setup. Providers change these limits
+# often and do not publish exact numbers for every surface, so treat them as
+# starting points and calibrate them to what your plans actually allow
+# (see README -> "Calibrating quotas"). Provider-reported limits always win:
+# when a provider says "usage limit reached, resets at X", the router puts that
+# provider in cooldown until X regardless of these counters.
+
+providers:
+  claude_pro:
+    display_name: Claude Pro
+    role: primary
+    tier: pro
+    description: >-
+      Primary workhorse for coding and complex logic: multi-file coding, strict
+      structured outputs, tool calling and high-precision action planning.
+    aliases: [claude-pro, claude, anthropic]
+    context_window: 200000
+    max_output_tokens: 16000
+    capabilities: [text, vision, documents, tools, structured_output]
+    spillover_threshold: 0.9
+    default_cooldown_s: 3600
+    rate_limit: {max_concurrency: 2, min_interval_s: 0.0}
+    quotas:
+      # Claude Pro usage is metered in a 5-hour session that starts with your first message.
+      - {name: session_5h, kind: session, window_s: 18000, limit: 45, unit: requests}
+      # Weekly cap on top of the session window.
+      - {name: weekly, kind: session, window_s: 604800, limit: 900, unit: requests}
+    adapter:
+      # Claude Code's headless mode authenticates with your Claude Pro subscription.
+      kind: cli
+      command: [claude, -p, --output-format, json]
+      prompt_mode: stdin
+      output:
+        format: json
+        text_path: result
+        error_flag_path: is_error
+        input_tokens_path: usage.input_tokens
+        output_tokens_path: usage.output_tokens
+      timeout_s: 300
+      model_name: claude-pro
+
+  gemini_pro:
+    display_name: Gemini Pro
+    role: primary
+    tier: pro
+    description: >-
+      Primary workhorse for deep research and multimodal work: long-context
+      analysis, massive PDFs and videos, web synthesis and vision verification.
+    aliases: [gemini-pro, gemini, google]
+    context_window: 1000000
+    max_output_tokens: 32000
+    capabilities: [text, vision, documents, video, audio, tools, structured_output]
+    spillover_threshold: 0.9
+    default_cooldown_s: 3600
+    rate_limit: {max_concurrency: 2, min_interval_s: 1.0}
+    quotas:
+      - {name: per_minute, kind: rolling, window_s: 60, limit: 30, unit: requests}
+      # Daily quotas reset at midnight Pacific time.
+      - {name: daily, kind: daily, reset_time: "00:00", reset_timezone: America/Los_Angeles, limit: 100, unit: requests}
+    adapter:
+      # Gemini CLI signs in with the Google account that holds the Gemini Pro plan.
+      kind: cli
+      command: [gemini, --output-format, json, -p, "{prompt}"]
+      prompt_mode: arg
+      output:
+        format: json
+        text_path: response
+        error_message_path: error.message
+      timeout_s: 300
+      model_name: gemini-pro
+
+  chatgpt_free:
+    display_name: ChatGPT Free
+    role: secondary
+    tier: free
+    description: >-
+      Lightweight secondary: quick brainstorming, short utility queries,
+      second-opinion cross-checks and spillover when the Pro quotas run low.
+    aliases: [chatgpt-free, chatgpt, openai]
+    context_window: 32000
+    max_output_tokens: 4000
+    capabilities: [text, vision]
+    spillover_threshold: 0.8
+    default_cooldown_s: 3600
+    # Conservative guards: one request at a time, at least 8 s apart.
+    rate_limit: {max_concurrency: 1, min_interval_s: 8.0}
+    quotas:
+      - {name: per_minute, kind: rolling, window_s: 60, limit: 3, unit: requests}
+      - {name: session_5h, kind: session, window_s: 18000, limit: 10, unit: requests}
+    adapter:
+      # Drives the chat web UI through the persistent browser profile (your logged-in
+      # session). Check the provider's terms before automating a consumer web UI;
+      # swap in kind: openai_api if you have API access instead.
+      kind: web_ui
+      url: https://chatgpt.com/
+      timeout_s: 180
+      model_name: chatgpt-free
+
+routing:
+  default: [claude_pro, gemini_pro, chatgpt_free]
+  fallback_to_any: true
+  long_context_threshold_tokens: 100000
+  short_prompt_chars: 280
+  # Set >0 to wait (up to N seconds) for an exhausted primary to reset instead of spilling over.
+  defer_if_reset_within_s: 0
+  max_attempts_per_provider: 2
+  retry_backoff_s: 0.5
+  max_retry_after_s: 10
+  rules:
+    - {task: coding, prefer: [claude_pro, gemini_pro, chatgpt_free], reason: "Claude Pro leads on multi-file coding and complex logic"}
+    - {task: structured_output, prefer: [claude_pro, gemini_pro], reason: "Strict schema adherence"}
+    - {task: tool_calling, prefer: [claude_pro, gemini_pro], reason: "Reliable tool-call formatting"}
+    - {task: action_planning, prefer: [claude_pro, gemini_pro], reason: "High-precision browser/desktop action planning"}
+    - {task: long_context, prefer: [gemini_pro, claude_pro], reason: "Gemini's 1M-token context window"}
+    - {task: multimodal, prefer: [gemini_pro, claude_pro, chatgpt_free], reason: "Native PDF, video and vision understanding"}
+    - {task: research, prefer: [gemini_pro, claude_pro, chatgpt_free], reason: "Deep research and web synthesis"}
+    - {task: brainstorm, prefer: [chatgpt_free, gemini_pro, claude_pro], reason: "Cheap ideation preserves premium quota"}
+    - {task: short_utility, prefer: [chatgpt_free, gemini_pro, claude_pro], reason: "Quick utility queries go to the free tier"}
+    - {task: cross_check, prefer: [chatgpt_free, gemini_pro, claude_pro], reason: "Independent second opinion"}
+    - {task: general, prefer: [claude_pro, gemini_pro, chatgpt_free], reason: "General default"}
+
+circuit:
+  failure_threshold: 3
+  recovery_s: 30
+
+guardrails:
+  # Actions above this level need an explicit confirmation (dashboard, CLI or MCP elicitation).
+  auto_approve_up_to: LOCAL_WRITE
+  # Hard ceiling: actions above this level are always refused.
+  max_level: EXTERNAL_ACTION
+  confirmation_timeout_s: 120
+  workspace_dir: ~/.sub-agent-os/workspace
+  # Extra allow-listed executables (merged with the built-in allow-list), e.g. {rg: READ_ONLY}.
+  shell: {timeout_s: 20, max_output_bytes: 65536, extra_allow: {}}
+  # App launcher allow-list: name -> argv, e.g. {editor: [code], browser: [google-chrome]}.
+  apps: {}
+
+browser:
+  profile_dir: ~/.sub-agent-os/browser-profile
+  # Attach to an already-running Chrome instead (started with --remote-debugging-port=9222):
+  cdp_url: null
+  headless: true
+  default_timeout_ms: 10000
+  action_retries: 2
+  reconnect_attempts: 3
+  snapshot_mode: auto
+  snapshot_max_nodes: 400
+  allowed_domains: []
+  sanitizer: {mode: redact, block_threshold: 0.85, max_chars: 24000}
+
+storage:
+  data_dir: ~/.sub-agent-os
+  persist_quota: true
+
+server:
+  host: 127.0.0.1
+  port: 8787
+  auth_token_env: SUBAGENT_PROXY_TOKEN
+
+dashboard:
+  quota_refresh_s: 5
+  max_log_entries: 300
